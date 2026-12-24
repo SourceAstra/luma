@@ -1,0 +1,15 @@
+# 运行数据与日志（用户文档与数据库，绝不入库）
+.data/
+logs/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+
+# 本地工具与系统
+.astramap/
+.DS_Store
+nohup.out

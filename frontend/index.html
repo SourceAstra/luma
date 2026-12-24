@@ -1,0 +1,1774 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>寻知 · Luma — 以微光，寻真知</title>
+  <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+  <link rel="stylesheet" href="/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="/md.css" />
+  <style>
+    :root {
+      --canvas: #f6f8f6; --surface: #ffffff; --subtle: #eff4f0; --field: #f7faf8;
+      --ink: #16231f; --muted: #5a6b63; --line: #dfe6e1;
+      --brand: #2d6a4f; --brand-strong: #1e523b; --brand-soft: #e3efe8; --brand-border: #c0dacb;
+      --warn: #9a5e18; --warn-bg: #fcf4e6; --warn-border: #edd4aa;
+      --danger: #b03a35; --danger-bg: #fdf0ef; --danger-border: #efc6c3;
+      --ok: #137333; --ok-bg: #e6f7ee;
+      --shadow: 0 2px 12px rgba(20, 40, 30, 0.04);
+      --shadow-composer: 0 8px 30px rgba(20, 40, 30, 0.07);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif; background: var(--canvas); color: var(--ink); -webkit-font-smoothing: antialiased; }
+
+    /* 极简素雅顶栏 */
+    header { position: sticky; top: 0; z-index: 20; height: 54px; background: rgba(255,255,255,.88); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); padding: 0 22px; display: flex; align-items: center; gap: 16px; }
+    header > * { flex: none; white-space: nowrap; } /* 窄窗口下顶栏横向滚动，而不是把按钮文字挤成两行 */
+    header { overflow-x: auto; scrollbar-width: none; }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15.5px; letter-spacing: -.2px; color: var(--ink); cursor: pointer; }
+    .brand-sub { font-weight: 500; font-size: 12px; color: var(--muted); letter-spacing: .3px; }
+    nav { display: flex; gap: 4px; margin-left: 8px; }
+    nav button { background: transparent; color: var(--muted); border: none; padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 13.5px; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; transition: background .15s, color .15s; }
+    nav button:hover { background: var(--subtle); color: var(--ink); }
+    nav button.active { background: var(--brand-soft); color: var(--brand-strong); font-weight: 600; }
+    .nav-dot { background: var(--brand); color: #fff; font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 99px; }
+
+    .scope-bar { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+    .scope-bar select { background: var(--field); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; font-size: 12.5px; }
+    .user-pill { display: inline-flex; align-items: center; gap: 6px; background: var(--subtle); border: 1px solid var(--line); padding: 4px 10px; border-radius: 99px; font-size: 12px; color: var(--ink); }
+    .role-tag { background: var(--brand-soft); color: var(--brand-strong); font-weight: 600; padding: 1px 6px; border-radius: 99px; font-size: 10.5px; }
+    .role-tag.user { background: #e8ecef; color: #3b4b45; }
+
+    html { scrollbar-gutter: stable; } /* 始终预留滚动条槽：切换标签页时内容区宽度不跳变，图谱画布按实测宽度排版才准 */
+    main { max-width: 1180px; margin: 0 auto; padding: 20px 20px 56px; }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; box-shadow: var(--shadow); }
+    input, select, textarea { border: 1px solid var(--line); border-radius: 9px; padding: 8px 11px; font-size: 13.5px; color: var(--ink); background: var(--surface); font-family: inherit; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--brand); }
+    button { font-family: inherit; cursor: pointer; border-radius: 9px; font-size: 13px; transition: background .15s, border-color .15s; }
+    .btn-primary { background: var(--brand); color: #fff; border: none; padding: 8px 15px; font-weight: 600; }
+    .btn-primary:hover { background: var(--brand-strong); }
+    .btn-ghost { background: var(--surface); color: var(--ink); border: 1px solid var(--line); padding: 6px 11px; }
+    .btn-ghost:hover { background: var(--subtle); }
+    .btn-xs { padding: 3px 8px; font-size: 12px; border-radius: 7px; }
+    .btn-danger-xs { background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger-border); padding: 3px 8px; font-size: 12px; border-radius: 7px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11.5px; font-weight: 600; background: var(--brand-soft); color: var(--brand-strong); }
+    .badge-neutral { background: var(--subtle); color: var(--muted); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-border); }
+    .badge-danger { background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger-border); }
+    .muted { color: var(--muted); }
+    .empty { text-align: center; padding: 48px 16px; color: var(--muted); font-size: 14px; }
+
+    /* 检索对话空态 */
+    .search-hero { text-align: center; margin-bottom: 24px; }
+    .search-hero h1 { font-size: 27px; font-weight: 600; letter-spacing: -.5px; margin: 12px 0 6px; color: var(--ink); }
+    .search-hero p { margin: 0; font-size: 13px; color: var(--muted); }
+    .mcp-tag { font-size: 11px; color: var(--muted); background: var(--field); border: 1px solid var(--line); padding: 2px 8px; border-radius: 99px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .prompt-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 18px; max-width: 720px; }
+    .prompt-chip { background: var(--surface); border: 1px solid var(--line); color: var(--muted); padding: 7px 13px; border-radius: 99px; font-size: 12.5px; }
+    .prompt-chip:hover { border-color: var(--brand-border); color: var(--brand-strong); background: var(--brand-soft); }
+
+    /* 检索对话页（Google AI Mode 风格：左会话历史 · 中对话流 · 右参考来源） */
+    main.chat-mode { max-width: none; height: calc(100vh - 54px); padding: 0; overflow: hidden; }
+    .chat-page { height: 100%; display: flex; background: var(--surface); overflow: hidden; }
+    .chat-sidebar { width: 248px; flex: none; border-right: 1px solid var(--line); background: var(--field); display: flex; flex-direction: column; overflow: hidden; }
+    .chat-sidehead { flex: none; padding: 12px; display: flex; align-items: center; gap: 8px; }
+    .chat-newbtn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 12.5px; font-weight: 600; transition: background .14s, border-color .14s; }
+    .chat-newbtn:hover { border-color: var(--brand-border); background: var(--brand-soft); }
+    .chat-iconbtn { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 10px; padding: 0; }
+    .chat-iconbtn:hover { background: var(--subtle); color: var(--ink); }
+    .chat-sesslist { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 14px; display: flex; flex-direction: column; gap: 3px; }
+    .chat-sessrow { display: flex; align-items: center; gap: 4px; border-radius: 10px; padding-right: 4px; transition: background .12s; }
+    .chat-sessrow:hover { background: var(--surface); }
+    .chat-sessrow.active { background: var(--brand-soft); }
+    .chat-sessbtn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 0; background: transparent; color: var(--muted); font-size: 12.5px; text-align: left; }
+    .chat-sessrow.active .chat-sessbtn { color: var(--ink); font-weight: 600; }
+    .chat-sessbtn svg { flex: none; opacity: .7; }
+    .chat-sessbtn span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chat-sessrow.locked .chat-sessbtn { opacity: .55; }
+    .chat-sessdel { flex: none; opacity: 0; width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); display: grid; place-items: center; padding: 0; }
+    .chat-sessrow:hover .chat-sessdel, .chat-sessrow:focus-within .chat-sessdel { opacity: .85; }
+    .chat-sessdel:hover { background: var(--danger-bg); color: var(--danger); }
+    .chat-main { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+    .chat-topbar { flex: none; height: 48px; padding: 0 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .chat-topbar-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .chat-mobilesess { display: none; align-items: center; gap: 6px; }
+    .chat-mobilesess select { max-width: 170px; height: 30px; font-size: 12.5px; padding: 0 8px; }
+    .chat-error { margin: 0 18px 8px; padding: 8px 12px; border-radius: 10px; background: var(--danger-bg); border: 1px solid var(--danger-border); color: var(--danger); font-size: 12.5px; }
+    .chat-empty { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px 20px 64px; }
+    .chat-empty-inner { width: 100%; max-width: 720px; display: flex; flex-direction: column; align-items: center; }
+    .chat-composer { width: 100%; border-radius: 20px; border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow-composer); padding: 14px 16px 10px; transition: border-color .16s, box-shadow .16s; }
+    .chat-composer:focus-within { border-color: var(--brand-border); box-shadow: 0 0 0 3px var(--brand-soft), 0 8px 24px -10px rgba(15, 23, 42, 0.12); }
+    .chat-composer.is-working { border-color: var(--brand); animation: chat-ring 1.8s ease-in-out infinite; }
+    @keyframes chat-ring { 0%, 100% { box-shadow: 0 0 0 3px var(--brand-soft), 0 6px 20px -8px rgba(15, 23, 42, 0.12); } 50% { box-shadow: 0 0 0 5px var(--brand-soft), 0 8px 24px -8px rgba(15, 23, 42, 0.16); } }
+    .chat-composer textarea { width: 100%; resize: none; border: 0; background: transparent; padding: 0; font-size: 14.5px; line-height: 1.6; color: var(--ink); outline: none; min-height: 46px; max-height: 200px; }
+    .chat-composer-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding-top: 8px; }
+    .chat-composer-opts, .chat-composer-right { display: flex; align-items: center; gap: 4px; min-width: 0; }
+    .chat-pillselect { height: 30px; max-width: 190px; padding: 0 8px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--muted); font-size: 12.5px; cursor: pointer; transition: background .14s, color .14s; }
+    .chat-pillselect:hover { background: var(--subtle); color: var(--ink); }
+    .chat-send { width: 34px; height: 34px; flex: none; border: 0; border-radius: 8px; background: var(--brand); color: #fff; display: grid; place-items: center; transition: opacity .14s, transform .12s, background .14s; }
+    .chat-send.stop { background: var(--danger-bg); color: var(--danger); }
+    .chat-send:hover:not(:disabled) { opacity: .9; transform: translateY(-1px); }
+    .chat-send:disabled { background: var(--subtle); color: var(--muted); cursor: default; }
+
+    .chat-workspace { flex: 1; min-height: 0; display: flex; overflow: hidden; position: relative; }
+    .chat-center { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+    .chat-stream { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 20px 24px; }
+    .chat-stream-inner, .chat-dock-inner { max-width: 760px; margin: 0 auto; }
+    .chat-stream-inner { display: flex; flex-direction: column; gap: 16px; }
+    .chat-turn { display: flex; }
+    .chat-turn.user { justify-content: flex-end; }
+    .chat-userwrap { max-width: 82%; }
+    .chat-userbubble { padding: 10px 16px; border-radius: 20px; background: var(--field); border: 1px solid var(--line); color: var(--ink); font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .chat-assistant { width: 100%; display: flex; flex-direction: column; gap: 8px; color: var(--ink); }
+    .chat-thinking { padding: 12px 16px; border-radius: 12px; border: 1px dashed var(--brand-border); background: var(--brand-soft); color: var(--brand-strong); font-size: 14px; }
+    .chat-cite-trigger { display: inline-flex; align-items: center; gap: 5px; max-width: 260px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--field); color: var(--ink); font-size: 11.5px; font-weight: 600; transition: border-color .14s, background-color .14s, color .14s; }
+    .chat-cite-trigger:hover, .chat-cite-trigger.active { border-color: var(--brand-border); background: var(--brand-soft); color: var(--brand-strong); }
+    .chat-cite-lead { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chat-cite-extra { color: var(--muted); font-weight: 500; }
+    .chat-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; font-size: 11.5px; color: var(--muted); }
+    .chat-link { display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent; color: var(--muted); font-size: 12.5px; padding: 0; }
+    .chat-link:hover { color: var(--brand-strong); }
+    .chat-rail { width: 348px; flex: none; min-height: 0; overflow-y: auto; padding: 14px 20px 24px 8px; }
+    .chat-src-card { border-radius: 16px; border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .chat-src-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .chat-src-heading { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; color: var(--ink); }
+    .chat-src-context { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: 4px; border-bottom: 1px dashed var(--line); }
+    .chat-src-list { display: flex; flex-direction: column; }
+    .chat-src-item { width: 100%; display: flex; flex-direction: column; gap: 5px; padding: 11px 4px; border: 0; border-top: 1px solid var(--line); border-radius: 8px; background: transparent; color: inherit; font-family: inherit; text-align: left; transition: background-color .14s; }
+    .chat-src-item:first-child { border-top: 0; padding-top: 4px; }
+    .chat-src-item:hover, .chat-src-item.is-focus { background: var(--field); }
+    .chat-src-item:hover .chat-src-title, .chat-src-item.is-focus .chat-src-title { color: var(--brand-strong); }
+    .chat-src-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; font-size: 11px; }
+    .chat-src-idx { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--brand-soft); border: 1px solid var(--brand-border); color: var(--brand-strong); font-size: 10.5px; font-weight: 700; }
+    .chat-src-ext { margin-left: auto; color: var(--muted); display: inline-flex; }
+    .chat-src-title { font-size: 13.5px; font-weight: 600; line-height: 1.42; color: var(--ink); transition: color .14s; }
+    .chat-src-sec { font-size: 11.5px; color: var(--brand-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .chat-src-excerpt { margin: 0; font-size: 12px; line-height: 1.5; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .chat-src-toggle { width: 100%; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--field); color: var(--ink); font-family: inherit; font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 4px; transition: border-color .14s, background-color .14s, color .14s; }
+    .chat-src-toggle:hover { border-color: var(--brand-border); background: var(--brand-soft); color: var(--brand-strong); }
+    .chat-rail-close, .chat-rail-backdrop { display: none; }
+    .chat-dock { flex: none; padding: 6px 20px 18px; background: linear-gradient(to top, var(--surface) 80%, transparent); }
+    @media (max-width: 1120px) {
+      .chat-rail { display: none; }
+      .chat-rail.is-open { display: block; position: fixed; top: 54px; right: 0; bottom: 0; width: min(360px, 92vw); z-index: 60; padding: 14px; background: var(--surface); border-left: 1px solid var(--line); box-shadow: 0 20px 48px rgba(0, 0, 0, 0.18); }
+      .chat-rail.is-open .chat-src-card { box-shadow: none; border: 0; padding: 0; }
+      .chat-rail.is-open .chat-rail-close { display: inline-grid; }
+      .chat-rail-backdrop { display: block; position: fixed; inset: 0; z-index: 59; background: rgba(0, 0, 0, 0.35); }
+    }
+    @media (max-width: 899px) {
+      .chat-sidebar { display: none; }
+      .chat-mobilesess { display: inline-flex; }
+    }
+
+    /* 阅读页：Markdown 排版 + 命中片段定位 */
+    .reader-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
+    .doc-body { font-size: 15px; line-height: 1.8; }
+    .doc-body .md-view { font-size: 15px; line-height: 1.8; }
+    pre.doc-text mark { background: #fff1a8; color: inherit; border-radius: 3px; padding: 0 1px; }
+    .hit-banner { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 7px 8px 7px 12px; border-radius: 10px; background: #fff6d6; border: 1px solid #f0dc9b; color: #6b5300; font-size: 12.5px; }
+    .hit-banner > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rel-row { display: flex; gap: 8px; font-size: 13px; margin-bottom: 10px; }
+    .rel-row > b { flex: none; color: var(--muted); font-weight: 600; padding-top: 3px; }
+    .rel-chips { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
+    .rel-chip { display: inline-block; max-width: 100%; padding: 3px 9px; border-radius: 99px; border: 1px solid var(--line); background: var(--field); color: var(--ink); font-size: 12px; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    button.rel-chip { cursor: pointer; }
+    button.rel-chip:hover { border-color: var(--brand-border); color: var(--brand-strong); background: var(--brand-soft); }
+    .page-stage { position: relative; display: inline-block; width: 100%; }
+    .page-stage img { width: 100%; border-radius: 10px; border: 1px solid var(--line); display: block; }
+    .kg-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; }
+    .kg-canvas { overflow: auto; min-height: 460px; background: #fbfdfb; }
+    @media (max-width: 1024px) { .kg-grid { grid-template-columns: minmax(0, 1fr); } } /* 窄屏：溯源卡折到画布下方 */
+    .bbox-hl { position: absolute; border: 2px solid #dc2626; background: rgba(220, 38, 38, .13); pointer-events: none; border-radius: 3px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; background: #fafcfa; font-size: 12.5px; }
+    .modal-mask { position: fixed; inset: 0; background: rgba(16,32,26,.45); backdrop-filter: blur(3px); display: none; align-items: center; justify-content: center; z-index: 90; }
+    .modal-mask.open { display: flex; }
+    .modal-box { background: #fff; border-radius: 16px; padding: 24px; width: 390px; max-width: 92vw; box-shadow: 0 20px 48px rgba(0,0,0,.18); }
+    pre.doc-text { white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; line-height: 1.65; margin: 0; max-height: 68vh; overflow: auto; }
+    .acl-chip { display: inline-flex; align-items: center; gap: 4px; background: var(--field); border: 1px solid var(--line); border-radius: 7px; padding: 3px 8px; margin: 2px 4px 2px 0; font-size: 12px; }
+    .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: var(--surface); }
+    .seg button { border: none; border-radius: 0; padding: 5px 11px; background: transparent; color: var(--muted); font-weight: 500; font-size: 12.5px; }
+    .seg button.active { background: var(--brand); color: #fff; font-weight: 600; }
+  
+    .dropzone { border: 1.5px dashed var(--brand-border); background: #fafcfa; border-radius: 14px; padding: 26px 18px; text-align: center; transition: background .15s, border-color .15s; cursor: pointer; }
+    .dropzone.dragover { background: var(--brand-soft); border-color: var(--brand); }
+    .dz-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
+    .queue-box { margin-top: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); max-height: 220px; overflow: auto; }
+    .queue-row { display: flex; align-items: center; gap: 8px; padding: 7px 11px; border-bottom: 1px solid #f0f4f1; font-size: 12.5px; }
+    .queue-row:last-child { border-bottom: none; }
+    .ingest-tabs { display: inline-flex; gap: 4px; background: var(--subtle); padding: 3px; border-radius: 9px; }
+    .ingest-tabs button { border: none; background: transparent; color: var(--muted); padding: 5px 11px; border-radius: 7px; font-size: 12.5px; font-weight: 500; }
+    .ingest-tabs button.active { background: var(--surface); color: var(--brand-strong); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand" id="brand-home">
+      <img src="/logo.svg" alt="寻知 Luma" style="width:26px;height:22px;display:block" />
+      <span>寻知</span>
+      <span class="brand-sub">Luma</span>
+    </div>
+    <nav id="main-nav">
+      <button data-tab="search" class="active">检索</button>
+      <button data-tab="library">知识库 <span id="nav-pending-dot" class="nav-dot" style="display:none">0</span></button>
+      <button data-tab="reader">阅读</button>
+      <button data-tab="graph">图谱</button>
+      <button data-tab="settings">设置</button>
+    </nav>
+    <div class="scope-bar">
+      <select id="ns-select" title="切换知识空间"></select>
+      <button id="add-ns-btn" class="btn-ghost btn-xs" style="display:none">+ 新建空间</button>
+      <span id="user-pill" class="user-pill" style="display:none"></span>
+      <button id="switch-login-btn" class="btn-ghost btn-xs">切换账号</button>
+      <button id="logout-btn" class="btn-ghost btn-xs" style="display:none">退出</button>
+    </div>
+  </header>
+
+  <main id="app-root"></main>
+
+  <div class="modal-mask" id="login-modal">
+    <div class="modal-box">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+        <img src="/logo.svg" alt="寻知 Luma" style="width:32px;height:27px" />
+        <div>
+          <h3 style="margin:0;font-size:17px">寻知 · Luma</h3>
+          <div class="muted" style="font-size:11.5px">以微光，寻真知</div>
+        </div>
+      </div>
+      <p class="muted" style="font-size:12.5px;margin:0 0 14px">按账号授权隔离物理知识空间（默认管理员 admin / luma123456）</p>
+      <input id="login-u" placeholder="用户名" value="admin" style="width:100%;margin-bottom:9px" />
+      <input id="login-p" type="password" placeholder="密码" style="width:100%;margin-bottom:10px" />
+      <div id="login-err" style="color:var(--danger);font-size:12.5px;min-height:18px;margin-bottom:8px"></div>
+      <div style="display:flex;gap:8px">
+        <button id="login-submit" class="btn-primary" style="flex:1">登录</button>
+        <button id="login-cancel" class="btn-ghost" style="display:none">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/vendor/katex/katex.min.js"></script>
+  <script src="/md.js"></script>
+  <script src="/kg.js"></script>
+  <script>
+    const state = {
+      tab: 'search',
+      authRequired: false,
+      user: null,
+      pendingCount: 0,
+      namespace: '',
+      allNamespaces: false,
+      namespaces: [],
+      mcpSeq: 0,
+      qaMode: false,
+      // 检索对话：左会话历史 · 中对话流 · 右参考来源（会话与消息由服务端按用户隔离持久化）
+      chatId: '',
+      chatSessions: [],
+      chatMessages: [],
+      chatPrompts: [],
+      chatDraft: '',
+      chatLoading: false,
+      chatSending: false,
+      chatError: '',
+      chatSourceId: '',
+      chatFocusCite: 0,
+      chatSourcesExpanded: false,
+      chatSidebarOpen: window.innerWidth >= 900,
+      chatRailOpen: false,
+      chatFollow: true,
+      chatScrollTop: 0,
+      activeDocId: '',
+      activeDocNs: '',
+      readerPageNo: 1,
+      readerBbox: [],
+      readerViewMode: 'text',
+      readerHit: null,
+      kgFocusId: '',
+      ingestTab: 'files',
+      uploadQueue: [],
+      docPage: 1,
+      docPageSize: 30,
+      docQuery: '',
+      docDomain: '',
+    };
+
+    const isSuperAdmin = () => state.user?.role === 'superadmin';
+    const isManager = () => state.user?.role === 'superadmin' || state.user?.role === 'admin';
+    const isAdmin = isSuperAdmin;
+    const roleLabel = (r) => r === 'superadmin' ? '超级管理员' : (r === 'admin' ? '管理员' : '普通用户');
+    const currentSpace = () => state.namespaces.find((n) => n.id === state.namespace) || null;
+    const fmtBytes = (b) => b < 1024 ? `${b} B` : (b < 1048576 ? `${(b/1024).toFixed(1)} KB` : `${(b/1048576).toFixed(2)} MB`);
+    const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+    async function api(url, opts = {}) {
+      const headers = { ...(opts.headers || {}) };
+      if (opts.body && !(opts.body instanceof FormData) && !headers['Content-Type']) {
+        headers['Content-Type'] = 'application/json';
+      }
+      const res = await fetch(url, { credentials: 'same-origin', ...opts, headers });
+      if (res.status === 401) {
+        document.getElementById('login-cancel').style.display = 'none';
+        document.getElementById('login-modal').classList.add('open');
+        throw new Error('请先登录');
+      }
+      const data = await res.json();
+      if (!res.ok || data.ok === false) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    /** 标准 MCP JSON-RPC 2.0 客户端：前端检索与阅读统一经由 /api/v1/mcp 访问知识库 */
+    async function mcpCall(toolName, args = {}) {
+      const res = await api('/api/v1/mcp', {
+        method: 'POST',
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: ++state.mcpSeq,
+          method: 'tools/call',
+          params: { name: toolName, arguments: args },
+        }),
+      });
+      if (res.error) throw new Error(res.error.message || `MCP ${toolName} 调用失败`);
+      return res.result?.structuredContent ?? {};
+    }
+
+    function updateHeaderUser() {
+      const pill = document.getElementById('user-pill');
+      const addBtn = document.getElementById('add-ns-btn');
+      const logoutBtn = document.getElementById('logout-btn');
+      const dot = document.getElementById('nav-pending-dot');
+      const libNav = document.querySelector('#main-nav button[data-tab="library"]');
+      const kgNav = document.querySelector('#main-nav button[data-tab="graph"]');
+      if (state.user) {
+        const mgr = isManager();
+        pill.style.display = 'inline-flex';
+        pill.innerHTML = `${esc(state.user.display_name || state.user.username)} <span class="role-tag ${mgr ? '' : 'user'}">${roleLabel(state.user.role)}</span>`;
+        addBtn.style.display = isSuperAdmin() ? 'inline-block' : 'none';
+        if (libNav) libNav.style.display = mgr ? 'inline-flex' : 'none';
+        if (kgNav) kgNav.style.display = mgr ? 'inline-flex' : 'none';
+        if (!mgr && (state.tab === 'library' || state.tab === 'graph')) {
+          state.tab = 'search';
+          document.querySelectorAll('#main-nav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === 'search'));
+        }
+        logoutBtn.style.display = (state.authRequired || state.user.username !== 'admin') ? 'inline-block' : 'none';
+      } else {
+        pill.style.display = 'none';
+        addBtn.style.display = 'none';
+      }
+      if (isManager() && state.pendingCount > 0) {
+        dot.style.display = 'inline-block';
+        dot.textContent = String(state.pendingCount);
+      } else {
+        dot.style.display = 'none';
+      }
+    }
+
+    async function refreshStatus() {
+      const st = await fetch('/api/v1/auth/status', { credentials: 'same-origin' }).then((r) => r.json());
+      state.authRequired = Boolean(st.auth_required);
+      state.user = st.user || null;
+      state.pendingCount = Number(st.pending_count || 0);
+      updateHeaderUser();
+      return st;
+    }
+
+    async function boot() {
+      const st = await refreshStatus();
+      if (st.auth_required && !st.authenticated) {
+        document.getElementById('login-cancel').style.display = 'none';
+        document.getElementById('login-modal').classList.add('open');
+        return;
+      }
+      newChat();
+      await Promise.all([loadNamespaces(), loadChatSessions(), loadChatPrompts(), checkBackendVersion()]);
+      render();
+    }
+
+    // 前端文件每次请求读盘、后端进程重启才换代码：更新后若后端还是旧版，会话与图谱接口会 404，这里明确说出来
+    const MIN_BACKEND_VERSION = '0.1.0';
+    const verLt = (a, b) => {
+      const x = String(a || '0').split('.').map(Number);
+      const y = String(b || '0').split('.').map(Number);
+      for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0);
+      return false;
+    };
+    async function checkBackendVersion() {
+      const hj = await api('/api/v1/health').catch(() => null);
+      if (hj && verLt(hj.app_version, MIN_BACKEND_VERSION)) state.staleBackend = hj.app_version;
+    }
+
+    async function loadNamespaces() {
+      const res = await api('/api/v1/kb/namespaces');
+      state.namespaces = res.namespaces || [];
+      if (!state.namespaces.some((n) => n.id === state.namespace)) {
+        state.namespace = state.namespaces[0]?.id || '';
+      }
+      const sel = document.getElementById('ns-select');
+      if (!state.namespaces.length) {
+        sel.innerHTML = '<option value="">无已授权空间</option>';
+      } else {
+        sel.innerHTML = state.namespaces.map((n) => `<option value="${esc(n.id)}" ${n.id === state.namespace ? 'selected' : ''}>${esc(n.name)} (${n.doc_count})</option>`).join('');
+      }
+    }
+
+    function setTab(tab) {
+      state.tab = tab;
+      document.querySelectorAll('#main-nav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+      render();
+    }
+
+    async function render() {
+      const root = document.getElementById('app-root');
+      root.classList.toggle('chat-mode', state.tab === 'search');
+      if (state.tab === 'settings') return renderSettings(root);
+      if (!state.namespaces.length) {
+        root.innerHTML = '<div class="card empty" style="max-width:600px;margin:60px auto">当前账号尚未分配任何可访问的知识库，请联系管理员在「设置 → 用户与知识库授权」中勾选可检索空间。</div>';
+        return;
+      }
+      if (state.tab === 'search') return renderSearch(root);
+      if (state.tab === 'library') return isManager() ? renderLibrary(root) : renderSearch(root);
+      if (state.tab === 'reader') return renderReader(root);
+      if (state.tab === 'graph') return isManager() ? renderGraph(root) : renderSearch(root);
+    }
+
+    /* ── 图标（lucide 线框路径内联，无第三方运行时） ── */
+    const ICONS = {
+      plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+      chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+      trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
+      panel: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
+      book: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+      ext: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+      up: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+      x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+      down: '<path d="m6 9 6 6 6-6"/>',
+      up2: '<path d="m18 15-6-6-6 6"/>',
+      lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+      stop: '<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/>',
+      graph: '<line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>',
+    };
+    const icon = (name, size = 14) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+
+    /* ── 检索对话：左会话历史 · 中对话流 · 右参考来源 ── */
+    const MODE_LABELS = { local_search: '本地检索', retrieval_only: '原文检索', llm_grounded: '有据问答', retrieval_fallback: '检索降级' };
+    const FALLBACK_PROMPTS = ['核心架构与关键指标', '关键结论与数据依据', '常见问题与处理指南'];
+    // 命中片段取自原文：Markdown 链接/图片降为纯文字（片段可能截断在语法中间，直接显示会露出残缺的 ](http…）
+    const plainSnippet = (s, max = 0) => {
+      const t = String(s || '').replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
+      return max ? t.slice(0, max) : t;
+    };
+    let chatAbort = null;
+
+    async function loadChatSessions() {
+      const res = await api('/api/v1/chat/sessions').catch(() => ({ sessions: [] }));
+      state.chatSessions = res.sessions || [];
+    }
+
+    async function loadChatPrompts() {
+      const res = await api('/api/v1/chat/suggestions').catch(() => null);
+      state.chatPrompts = ((res && res.prompts) || []).length ? res.prompts : FALLBACK_PROMPTS;
+    }
+
+    function newChat() {
+      if (chatAbort) chatAbort.abort();
+      Object.assign(state, { chatId: '', chatMessages: [], chatSourceId: '', chatSourcesExpanded: false, chatError: '', chatFollow: true });
+    }
+
+    async function openChat(sid) {
+      newChat();
+      state.chatId = sid;
+      if (sid) {
+        state.chatLoading = true;
+        render();
+        try {
+          const res = await api(`/api/v1/chat/sessions/${encodeURIComponent(sid)}/messages`);
+          if (state.chatId !== sid) return; // 期间已切到别的会话
+          state.chatMessages = res.messages || [];
+        } catch (e) {
+          state.chatError = e.message;
+          state.chatId = '';
+          await loadChatSessions();
+        }
+        state.chatLoading = false;
+      }
+      state.chatFollow = true; // 首帧是「载入中」占位，已消耗过一次跟随；这里重新落到最新一轮
+      render();
+    }
+
+    async function deleteChat(sid) {
+      if (!confirm('删除这段对话？')) return;
+      await api(`/api/v1/chat/sessions/${encodeURIComponent(sid)}`, { method: 'DELETE' });
+      if (state.chatId === sid) newChat();
+      await loadChatSessions();
+      render();
+    }
+
+    async function sendChat(text) {
+      const q = (text !== undefined ? text : state.chatDraft).trim();
+      if (!q || state.chatSending) return;
+      Object.assign(state, { chatDraft: '', chatError: '', chatSending: true, chatFollow: true });
+      state.chatMessages = [...state.chatMessages, { id: 'pending-user', role: 'user', content: q, citations: [] }];
+      render();
+      chatAbort = new AbortController();
+      try {
+        // 走与 MCP search_knowledge / ask_knowledge 同一套检索内核与权限边界，由服务端落库
+        const res = await api(`/api/v1/chat/sessions/${state.chatId || 'new'}/messages`, {
+          method: 'POST',
+          signal: chatAbort.signal,
+          body: JSON.stringify({ text: q, namespace: state.namespace, all_namespaces: state.allNamespaces, local_only: !state.qaMode, limit: state.qaMode ? 8 : 10 }),
+        });
+        const done = state.chatMessages.filter((m) => m.id !== 'pending-user');
+        // saved=false：生成期间会话被删除，这一轮无处落库，仅就地展示
+        state.chatMessages = res.saved ? [...done, res.user_message, res.assistant_message] : [res.user_message, res.assistant_message];
+        state.chatId = res.saved ? res.session.id : '';
+        Object.assign(state, { chatSourceId: res.assistant_message.id, chatFocusCite: 0 });
+        await loadChatSessions();
+      } catch (e) {
+        // 用户点了「停止」或中途切换会话：服务端不落库，这里撤回提问气泡并把原问题放回输入框
+        state.chatMessages = state.chatMessages.filter((m) => m.id !== 'pending-user');
+        state.chatDraft = q;
+        if (e.name !== 'AbortError') state.chatError = e.message;
+      } finally {
+        state.chatSending = false;
+        chatAbort = null;
+        state.chatFollow = true;
+        render();
+      }
+    }
+
+    function chatComposerMarkup() {
+      const spName = currentSpace()?.name || state.namespace;
+      return `
+        <div class="chat-composer${state.chatSending && state.qaMode ? ' is-working' : ''}">
+          <textarea id="chat-input" rows="2" placeholder="${state.qaMode ? '基于知识库提问，回答逐句标注原文来源…' : '仅本地知识库检索（0 Token），输入关键词或问题…'}">${esc(state.chatDraft)}</textarea>
+          <div class="chat-composer-foot">
+            <div class="chat-composer-opts">
+              <select id="chat-mode" class="chat-pillselect" aria-label="检索与推理模式" title="检索与推理模式">
+                <option value="local" ${!state.qaMode ? 'selected' : ''}>0 Token 本地检索</option>
+                <option value="qa" ${state.qaMode ? 'selected' : ''}>有据问答 · 按需大模型</option>
+              </select>
+              <select id="chat-scope" class="chat-pillselect" aria-label="检索范围" title="检索范围">
+                <option value="" ${!state.allNamespaces ? 'selected' : ''}>空间 · ${esc(spName)}</option>
+                <option value="all" ${state.allNamespaces ? 'selected' : ''}>全部已授权空间</option>
+              </select>
+              <span class="mcp-tag" title="对话检索与外部 Cursor / Claude 共用同一套 MCP 权限边界">MCP</span>
+            </div>
+            <div class="chat-composer-right">
+              ${state.chatSending
+                ? `<button type="button" id="chat-stop" class="chat-send stop" title="停止生成" aria-label="停止生成">${icon('stop', 14)}</button>`
+                : `<button type="button" id="chat-send" class="chat-send" title="发送" aria-label="发送" ${state.chatDraft.trim() ? '' : 'disabled'}>${icon('up', 16)}</button>`}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSearch(root) {
+      const prevStream = root.querySelector('.chat-stream');
+      if (prevStream) state.chatScrollTop = prevStream.scrollTop;
+      const msgs = state.chatMessages;
+      const sessions = state.chatSessions;
+      const cited = msgs.filter((m) => m.role === 'assistant' && (m.citations || []).length);
+      const srcMsg = cited.find((m) => m.id === state.chatSourceId) || cited[cited.length - 1] || null;
+      const cites = (srcMsg && srcMsg.citations) || [];
+      const shown = state.chatSourcesExpanded ? cites : cites.slice(0, 4);
+      const srcIdx = srcMsg ? msgs.indexOf(srcMsg) : -1;
+      const question = cited.length > 1 && srcIdx > 0 ? ((msgs.slice(0, srcIdx).reverse().find((m) => m.role === 'user') || {}).content || '') : '';
+      const scopedNs = sessions.some((s) => s.id === state.chatId && s.all_namespaces);
+      const composer = chatComposerMarkup();
+      const sessRow = (s) => `
+        <div class="chat-sessrow${s.id === state.chatId ? ' active' : ''}${s.accessible ? '' : ' locked'}">
+          <button type="button" class="chat-sessbtn" data-sid="${esc(s.id)}" title="${esc(s.title)}">${icon(s.accessible ? 'chat' : 'lock', 13)}<span>${esc(s.title)}</span></button>
+          <button type="button" class="chat-sessdel" data-del="${esc(s.id)}" aria-label="删除对话" title="删除对话">${icon('trash', 12)}</button>
+        </div>`;
+      const turns = msgs.map((m) => (m.role === 'user'
+        ? `<div class="chat-turn user"><div class="chat-userwrap"><div class="chat-userbubble">${esc(m.content)}</div></div></div>`
+        : `<div class="chat-turn assistant"><div class="chat-assistant">
+             <div class="chat-md" data-mid="${esc(m.id)}"></div>
+             <div class="chat-actions">
+               ${(m.citations || []).length ? `<button type="button" class="chat-cite-trigger${srcMsg && srcMsg.id === m.id ? ' active' : ''}" data-src="${esc(m.id)}">${icon('book', 12)}<span class="chat-cite-lead">${esc(m.citations[0].domain || m.citations[0].title)}</span>${m.citations.length > 1 ? `<span class="chat-cite-extra">+${m.citations.length - 1}</span>` : ''}<span>参考来源</span></button>` : ''}
+               <span>${esc(MODE_LABELS[m.mode] || '检索')}${m.duration_ms ? ` · ${(m.duration_ms / 1000).toFixed(1)}s` : ''}</span>
+               ${isManager() && (m.citations || []).length ? `<button type="button" class="chat-link kg-trace" data-nid="doc:${esc(m.citations[0].doc_id)}" data-ns="${esc(m.citations[0].namespace || '')}">${icon('graph', 13)} 图谱溯源</button>` : ''}
+             </div>
+           </div></div>`)).join('');
+
+      root.innerHTML = `
+        <div class="chat-page">
+          ${state.chatSidebarOpen ? `
+          <aside class="chat-sidebar" aria-label="对话历史">
+            <div class="chat-sidehead">
+              <button type="button" id="chat-new" class="chat-newbtn">${icon('plus', 14)} 新对话</button>
+              <button type="button" id="chat-collapse" class="chat-iconbtn" title="收起历史栏" aria-label="收起历史栏">${icon('panel', 16)}</button>
+            </div>
+            <div class="chat-sesslist">
+              ${sessions.map(sessRow).join('')}
+              ${!sessions.length ? '<p class="muted" style="padding:14px 10px;font-size:12.5px">发送第一条问题后自动保存对话历史。</p>' : ''}
+            </div>
+          </aside>` : ''}
+          <div class="chat-main">
+            <div class="chat-topbar">
+              <div class="chat-topbar-left">
+                ${!state.chatSidebarOpen ? `<button type="button" id="chat-expand" class="btn-ghost btn-xs">${icon('panel', 14)} 历史会话</button>` : ''}
+                ${sessions.length ? `<div class="chat-mobilesess">
+                  <select id="chat-sess-select" aria-label="切换对话">${sessions.map((s) => `<option value="${esc(s.id)}" ${s.id === state.chatId ? 'selected' : ''}>${esc(s.title)}</option>`).join('')}</select>
+                  <button type="button" id="chat-new-m" class="btn-ghost btn-xs" aria-label="新对话" title="新对话">${icon('plus', 13)}</button>
+                </div>` : ''}
+              </div>
+              <span class="badge ${state.qaMode ? '' : 'badge-neutral'}">${state.qaMode ? '有据问答' : '0 Token 本地模式'}</span>
+            </div>
+            ${state.chatError ? `<div class="chat-error" role="alert">${esc(state.chatError)}</div>` : ''}
+            ${state.staleBackend ? `<div class="chat-error" role="alert">前端已更新，但后端进程仍是 ${esc(state.staleBackend)}：对话历史与图谱的新接口不可用。请重启服务（在运行窗口按 Ctrl+C，再执行 <code>bash run.sh</code>）后刷新页面。</div>` : ''}
+            ${!msgs.length && !state.chatLoading ? `
+            <div class="chat-empty">
+              <div class="chat-empty-inner">
+                <div class="search-hero">
+                  <img src="/logo.svg" alt="寻知 · Luma" style="width:64px;height:54px;margin:0 auto 4px;display:block" />
+                  <h1>有什么想检索的？</h1>
+                  <p>寻知 · Luma — 以微光，寻真知 · Where light meets knowledge.</p>
+                </div>
+                ${composer}
+                <div class="prompt-chips">
+                  ${state.chatPrompts.map((q) => `<button type="button" class="prompt-chip" data-q="${esc(q)}">${esc(q)}</button>`).join('')}
+                </div>
+              </div>
+            </div>` : `
+            <div class="chat-workspace">
+              <div class="chat-center">
+                <div class="chat-stream"><div class="chat-stream-inner">
+                  ${state.chatLoading ? '<div class="chat-thinking">正在载入对话历史…</div>' : ''}
+                  ${turns}
+                  ${state.chatSending ? `<div class="chat-turn assistant"><div class="chat-assistant chat-thinking">${state.qaMode ? '正在检索已授权知识库并调用大模型生成有据回答…' : '正在本地知识库检索匹配片段（0 Token）…'}</div></div>` : ''}
+                </div></div>
+                <div class="chat-dock"><div class="chat-dock-inner">${composer}</div></div>
+              </div>
+              ${cites.length ? `
+              ${state.chatRailOpen ? '<div class="chat-rail-backdrop" aria-hidden="true"></div>' : ''}
+              <aside class="chat-rail${state.chatRailOpen ? ' is-open' : ''}" aria-label="参考来源">
+                <div class="chat-src-card">
+                  <div class="chat-src-head">
+                    <span class="chat-src-heading">${icon('book', 15)}<strong>参考来源</strong><span class="badge badge-neutral">${cites.length} 条</span></span>
+                    <button type="button" class="chat-rail-close" aria-label="关闭参考来源" title="关闭">${icon('x', 15)}</button>
+                  </div>
+                  ${question ? `<div class="chat-src-context">对应提问：${esc(question.slice(0, 32))}</div>` : ''}
+                  <div class="chat-src-list">
+                    ${shown.map((c) => `
+                    <button type="button" class="chat-src-item${c.index === state.chatFocusCite ? ' is-focus' : ''}" data-idx="${c.index}" title="在阅读页定位原文">
+                      <div class="chat-src-meta">
+                        <span class="chat-src-idx">${c.index}</span>
+                        ${scopedNs ? `<span class="badge badge-neutral">${esc(c.namespace)}</span>` : ''}
+                        ${c.domain && c.domain !== '未分类' ? `<span class="badge badge-neutral">${esc(c.domain)}</span>` : ''}
+                        <span class="muted">${c.page_no ? `第 ${c.page_no} 页` : `L${c.start_line}–${c.end_line}`}</span>
+                        <span class="chat-src-ext">${icon('ext', 12)}</span>
+                      </div>
+                      <strong class="chat-src-title">${esc(c.title)}</strong>
+                      ${c.section_path ? `<div class="chat-src-sec">${esc(c.section_path.split(' > ').slice(-2).join(' › '))}</div>` : ''}
+                      <p class="chat-src-excerpt">${esc(plainSnippet(c.excerpt))}</p>
+                    </button>`).join('')}
+                  </div>
+                  ${cites.length > 4 ? `<button type="button" class="chat-src-toggle">${state.chatSourcesExpanded ? `收起 ${icon('up2', 14)}` : `全部显示（共 ${cites.length} 条） ${icon('down', 14)}`}</button>` : ''}
+                </div>
+              </aside>` : ''}
+            </div>`}
+          </div>
+        </div>`;
+
+      // 点引用角标 / 来源胶囊：右侧来源栏切到对应回答并高亮该条（窄屏以抽屉展开）
+      const focusCitation = (mid, n) => {
+        Object.assign(state, { chatSourceId: mid, chatFocusCite: n, chatRailOpen: window.innerWidth <= 1120 });
+        if (n > 4) state.chatSourcesExpanded = true;
+        render();
+        const item = root.querySelector(`.chat-src-item[data-idx="${n}"]`);
+        if (item) item.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      };
+      const newBtn = (id) => { const b = document.getElementById(id); if (b) b.onclick = () => { newChat(); render(); }; };
+      newBtn('chat-new');
+      newBtn('chat-new-m');
+      const collapse = document.getElementById('chat-collapse');
+      if (collapse) collapse.onclick = () => { state.chatSidebarOpen = false; render(); };
+      const expand = document.getElementById('chat-expand');
+      if (expand) expand.onclick = () => { state.chatSidebarOpen = true; render(); };
+      root.querySelectorAll('.chat-sessbtn').forEach((b) => (b.onclick = () => openChat(b.dataset.sid)));
+      root.querySelectorAll('.chat-sessdel').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); deleteChat(b.dataset.del); }));
+      const sel = document.getElementById('chat-sess-select');
+      if (sel) sel.onchange = () => openChat(sel.value);
+      document.getElementById('chat-mode').onchange = (e) => { state.qaMode = e.target.value === 'qa'; render(); };
+      document.getElementById('chat-scope').onchange = (e) => { state.allNamespaces = e.target.value === 'all'; render(); };
+      root.querySelectorAll('.prompt-chip').forEach((c) => (c.onclick = () => sendChat(c.dataset.q)));
+      const stopBtn = document.getElementById('chat-stop');
+      if (stopBtn) stopBtn.onclick = () => chatAbort && chatAbort.abort();
+      const sendBtn = document.getElementById('chat-send');
+      if (sendBtn) sendBtn.onclick = () => sendChat();
+      const input = document.getElementById('chat-input');
+      const grow = () => { input.style.height = 'auto'; input.style.height = `${input.scrollHeight}px`; };
+      input.oninput = () => { state.chatDraft = input.value; if (sendBtn) sendBtn.disabled = !input.value.trim(); grow(); };
+      input.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendChat(); } };
+      root.querySelectorAll('.chat-cite-trigger').forEach((b) => (b.onclick = () => focusCitation(b.dataset.src, 1)));
+      root.querySelectorAll('.chat-src-item').forEach((b) => (b.onclick = () => { const c = cites.find((x) => x.index === Number(b.dataset.idx)); if (c) openCitation(c); }));
+      const toggle = root.querySelector('.chat-src-toggle');
+      if (toggle) toggle.onclick = () => { state.chatSourcesExpanded = !state.chatSourcesExpanded; render(); };
+      const closeRail = () => { state.chatRailOpen = false; render(); };
+      const closeBtn = root.querySelector('.chat-rail-close');
+      if (closeBtn) closeBtn.onclick = closeRail;
+      const backdrop = root.querySelector('.chat-rail-backdrop');
+      if (backdrop) backdrop.onclick = closeRail;
+      root.querySelectorAll('.kg-trace').forEach((b) => (b.onclick = () => {
+        if (b.dataset.ns && b.dataset.ns !== state.namespace) { state.namespace = b.dataset.ns; document.getElementById('ns-select').value = state.namespace; }
+        state.kgFocusId = b.dataset.nid;
+        setTab('graph');
+      }));
+      // 回答正文按 Markdown 渲染（不加载远程图片；[n] 角标可点）
+      root.querySelectorAll('.chat-md[data-mid]').forEach((host) => {
+        const m = msgs.find((x) => x.id === host.dataset.mid);
+        if (!m) return;
+        if (!window.LumaMD) { host.textContent = m.content; return; }
+        host.appendChild(window.LumaMD.render(m.content, { compact: true, allowRemoteImages: false, onCite: (n) => focusCitation(m.id, n) }));
+        host.querySelectorAll('.md-cite').forEach((chip) => chip.classList.toggle('is-focus', m.id === state.chatSourceId && Number(chip.dataset.cite) === state.chatFocusCite));
+      });
+      // 新一轮跟随到底部，其余重绘（切模式、点角标）保持原滚动位置
+      const stream = root.querySelector('.chat-stream');
+      if (stream) stream.scrollTop = state.chatFollow ? stream.scrollHeight : state.chatScrollTop;
+      state.chatFollow = false;
+      grow();
+      if (window.matchMedia('(pointer: fine)').matches) input.focus({ preventScroll: true });
+    }
+
+    async function collectDroppedFiles(dataTransfer) {
+      const out = [];
+      async function walkEntry(entry, prefix = '') {
+        if (!entry) return;
+        if (entry.isFile) {
+          await new Promise((resolve) => {
+            entry.file((f) => {
+              out.push({ file: f, relPath: prefix ? `${prefix}/${f.name}` : f.name });
+              resolve();
+            }, () => resolve());
+          });
+        } else if (entry.isDirectory) {
+          const reader = entry.createReader();
+          const readAll = async () => {
+            const entries = await new Promise((resolve) => reader.readEntries(resolve, () => resolve([])));
+            if (!entries.length) return;
+            for (const child of entries) {
+              await walkEntry(child, prefix ? `${prefix}/${entry.name}` : entry.name);
+            }
+            await readAll();
+          };
+          await readAll();
+        }
+      }
+      const items = [...(dataTransfer.items || [])];
+      if (items.length && items[0].webkitGetAsEntry) {
+        for (const it of items) {
+          const entry = it.webkitGetAsEntry();
+          if (entry) await walkEntry(entry, '');
+        }
+      } else {
+        for (const f of [...(dataTransfer.files || [])]) {
+          out.push({ file: f, relPath: f.webkitRelativePath || f.name });
+        }
+      }
+      return out;
+    }
+
+    async function renderLibrary(root) {
+      const docUrl = `/api/v1/kb/docs?namespace=${encodeURIComponent(state.namespace)}&all_namespaces=${state.allNamespaces ? 1 : 0}&page=${state.docPage}&page_size=${state.docPageSize}&q=${encodeURIComponent(state.docQuery)}&domain=${encodeURIComponent(state.docDomain)}`;
+      const reqs = [
+        api(docUrl),
+        api('/api/v1/kb/submissions'),
+        api('/api/v1/kb/jobs?limit=6').catch(() => ({ jobs: [] })),
+      ];
+      if (isAdmin() && state.namespace) {
+        reqs.push(api(`/api/v1/kb/spaces/${encodeURIComponent(state.namespace)}/sync`).catch(() => ({ folder_path: '', last_sync_at: '', last_summary: {} })));
+      }
+      const [docsRes, subsRes, jobsRes, syncCfg] = await Promise.all(reqs);
+      const docs = docsRes.docs || [];
+      const docTotal = Number(docsRes.total ?? docs.length);
+      const docTotalPages = Number(docsRes.total_pages ?? 1);
+      const docDomains = docsRes.domains || [];
+      const bgJobs = jobsRes?.jobs || [];
+      const subs = subsRes.submissions || [];
+      const pendingSubs = subs.filter((s) => s.status === 'pending');
+      state.pendingCount = pendingSubs.length;
+      updateHeaderUser();
+
+      const statusBadge = (s) => {
+        if (s === 'pending') return '<span class="badge badge-warn">待超级管理员审核</span>';
+        if (s === 'approved') return '<span class="badge">已批准入库</span>';
+        return '<span class="badge badge-danger">已驳回</span>';
+      };
+      const qStatusBadge = (st) => {
+        if (st === 'queued') return '<span class="badge badge-neutral">排队中</span>';
+        if (st === 'uploading') return '<span class="badge badge-warn">处理中…</span>';
+        if (st === 'imported') return '<span class="badge">已入库</span>';
+        if (st === 'pending') return '<span class="badge badge-warn">已送审</span>';
+        if (st === 'duplicate') return '<span class="badge badge-neutral">重复跳过</span>';
+        return '<span class="badge badge-danger">失败</span>';
+      };
+
+      const spName = currentSpace()?.name || state.namespace;
+      const itab = (!isAdmin() && state.ingestTab === 'sync') ? 'files' : state.ingestTab;
+
+      root.innerHTML = `
+        <div class="card" style="margin-bottom:14px">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+            <div>
+              <h4 style="margin:0">${isAdmin() ? `投喂到「${esc(spName)}」（直接入库）` : `投喂到「${esc(spName)}」（提交超级管理员审核后入库）`}</h4>
+              <div class="muted" style="font-size:12px;margin-top:2px">自动按子目录映射领域标签 · 0 Token 自动抽取关键词 · SHA-256 秒级去重</div>
+            </div>
+            <div class="ingest-tabs">
+              <button type="button" class="it-btn ${itab === 'files' ? 'active' : ''}" data-it="files">文件 / 文件夹 / ZIP</button>
+              <button type="button" class="it-btn ${itab === 'paste' ? 'active' : ''}" data-it="paste">粘贴文本 / 截图 / 网页</button>
+              ${isAdmin() ? `<button type="button" class="it-btn ${itab === 'sync' ? 'active' : ''}" data-it="sync">本地目录同步</button>` : ''}
+            </div>
+          </div>
+
+          ${itab === 'files' ? `
+            <div id="kb-dropzone" class="dropzone">
+              <div style="font-size:14.5px;font-weight:600;color:var(--ink)">拖拽多个文件、整个文件夹或 .zip 档案包到此处</div>
+              <div class="muted" style="font-size:12.5px;margin-top:4px">支持 PDF / DOCX / MD / TXT / HTML / 图片 / ZIP（整文件夹或 ZIP 内子目录自动作为领域标签）</div>
+              <div class="dz-actions">
+                <button type="button" id="pick-multi-btn" class="btn-primary btn-xs" style="padding:6px 13px">选择多文件</button>
+                <button type="button" id="pick-dir-btn" class="btn-ghost btn-xs" style="padding:6px 13px">选择整个文件夹</button>
+                <button type="button" id="pick-zip-btn" class="btn-ghost btn-xs" style="padding:6px 13px">上传 ZIP 压缩包</button>
+              </div>
+              <input type="file" id="in-multi" multiple style="display:none" />
+              <input type="file" id="in-dir" webkitdirectory directory multiple style="display:none" />
+              <input type="file" id="in-zip" accept=".zip" style="display:none" />
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">
+              <input id="up-domain" placeholder="默认领域（留空则自动用子目录名）" style="width:240px" />
+              <input id="up-tags" placeholder="附加关键词（留空则 0 Token 自动抽取）" style="width:260px" />
+              <span class="muted" style="font-size:12px;margin-left:auto" id="queue-summary"></span>
+            </div>
+            <div id="upload-queue-host"></div>
+          ` : ''}
+
+          ${itab === 'paste' ? `
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+              <div>
+                <div style="font-size:12.5px;font-weight:600;margin-bottom:6px">粘贴纯文本 / Markdown 或直接 Ctrl+V 粘贴截图（离线 OCR）</div>
+                <input id="pt-title" placeholder="文档标题（可选，留空自动取首行）" style="width:100%;margin-bottom:7px" />
+                <textarea id="pt-text" rows="5" placeholder="在此粘贴会议纪要、制度摘录、技术笔记，或直接 Ctrl+V 粘贴剪贴板图片..." style="width:100%;resize:vertical"></textarea>
+                <div style="display:flex;gap:8px;margin-top:7px">
+                  <input id="pt-domain" placeholder="领域标签" value="通用文档" style="width:140px" />
+                  <button type="button" id="pt-submit" class="btn-primary">${isAdmin() ? '文本入库' : '提交审核'}</button>
+                </div>
+              </div>
+              <div>
+                <div style="font-size:12.5px;font-weight:600;margin-bottom:6px">网页 URL 一键抓取入库</div>
+                <input id="url-in" placeholder="https://example.com/article" style="width:100%;margin-bottom:7px" />
+                <input id="url-title" placeholder="自定义标题（留空自动提取网页标题）" style="width:100%;margin-bottom:7px" />
+                <div style="display:flex;gap:8px">
+                  <input id="url-domain" placeholder="领域标签" value="网页资料" style="width:140px" />
+                  <button type="button" id="url-submit" class="btn-primary">${isAdmin() ? '抓取并入库' : '抓取并送审'}</button>
+                </div>
+                <div id="paste-hint" class="muted" style="font-size:12px;margin-top:8px"></div>
+              </div>
+            </div>
+          ` : ''}
+
+          ${itab === 'sync' && isAdmin() ? `
+            <div>
+              <div style="font-size:13px;margin-bottom:8px" class="muted">将当前物理空间「<b>${esc(spName)}</b>」绑定到本机或 NAS 共享目录。增量同步时基于内容哈希自动跳过未变更文件，子目录名自动映射为领域标签。</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                <input id="sync-path" value="${esc(syncCfg?.folder_path || '')}" placeholder="输入服务器本地目录绝对路径（例如 /data/docs/hr）" style="flex:1;min-width:280px" />
+                <button type="button" id="sync-save-run" class="btn-primary">保存并立即增量同步</button>
+              </div>
+              <div id="sync-out" class="muted" style="font-size:12.5px;margin-top:10px">
+                ${syncCfg?.last_sync_at ? `上次同步：${esc(syncCfg.last_sync_at.slice(0, 19).replace('T', ' '))} · 新增 ${syncCfg.last_summary?.imported || 0} 篇 · 跳过重复 ${syncCfg.last_summary?.duplicates || 0} 篇 · 忽略 ${syncCfg.last_summary?.skipped || 0} 项` : '尚未绑定本地源目录。'}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+
+        ${(isAdmin() ? pendingSubs.length > 0 : subs.length > 0) ? `
+        <div class="card" style="margin-bottom:14px;border-color:${pendingSubs.length > 0 ? 'var(--warn-border)' : 'var(--line)'}">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+            <h4 style="margin:0">${isAdmin() ? `待超级管理员审核队列（${pendingSubs.length} 份）` : '我的上传审核记录'}</h4>
+            ${isAdmin() && pendingSubs.length > 0 ? `
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                <input id="batch-dom" placeholder="可选：统一改领域" style="width:140px;padding:4px 8px;font-size:12px" />
+                <button type="button" id="batch-approve" class="btn-primary btn-xs">批量批准选中</button>
+                <button type="button" id="batch-reject" class="btn-danger-xs">批量驳回选中</button>
+              </div>` : ''}
+          </div>
+          <table>
+            <thead>
+              <tr>
+                ${isAdmin() ? '<th style="width:32px"><input type="checkbox" id="sub-chk-all" checked /></th>' : ''}
+                <th>标题 / 路径</th><th>目标空间 / 领域</th><th>提交人 / 批次</th><th>摘要预览</th><th>状态 / 操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${(isAdmin() ? pendingSubs : subs.slice(0, 15)).map((s) => `
+                <tr>
+                  ${isAdmin() ? `<td><input type="checkbox" class="sub-chk" value="${esc(s.id)}" checked /></td>` : ''}
+                  <td><b>${esc(s.title)}</b><div class="muted" style="font-size:11.5px">${esc(s.relative_path || s.file_name)} · ${fmtBytes(s.file_size)}</div></td>
+                  <td><span class="badge badge-neutral">${esc(s.namespace)}</span> <span class="badge">${esc(s.domain)}</span></td>
+                  <td>${esc(s.submitter_name)}${s.batch_id ? `<div class="muted" style="font-size:11px">批次 ${esc(s.batch_id.slice(-6))}</div>` : ''}</td>
+                  <td class="muted" style="font-size:12px;max-width:240px">${esc((s.preview_text || '').slice(0, 80))}</td>
+                  <td style="white-space:nowrap">
+                    ${isAdmin() && s.status === 'pending'
+                      ? `<button class="btn-primary btn-xs sub-approve" data-id="${esc(s.id)}">批准</button>
+                         <button class="btn-danger-xs sub-reject" data-id="${esc(s.id)}" style="margin-left:4px">驳回</button>`
+                      : `${statusBadge(s.status)}${s.review_note ? `<div class="muted" style="font-size:11px;margin-top:3px">备注：${esc(s.review_note)}</div>` : ''}`}
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>` : ''}
+
+        ${bgJobs.length ? `
+        <div class="card" style="padding:12px 16px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+            <h4 style="margin:0;font-size:13.5px">后台异步入库任务（不阻塞前台检索）</h4>
+            <button id="jobs-refresh" class="btn-ghost btn-xs">刷新进度</button>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            ${bgJobs.slice(0, 4).map((j) => {
+              const st = j.status === 'done' ? '<span class="badge">已完成</span>' : j.status === 'failed' ? '<span class="badge badge-danger">失败</span>' : '<span class="badge badge-warn">后台处理中…</span>';
+              return `<div style="display:flex;align-items:center;gap:10px;font-size:12px;padding:4px 0;border-bottom:1px solid var(--line)">
+                ${st}
+                <b>${esc(j.kind)}</b>
+                <span class="muted">空间 ${esc(j.namespace)}</span>
+                <span>成功 ${j.succeeded_files} · 去重 ${j.duplicate_files} · 跳过 ${j.skipped_files}${j.failed_files ? ` · 失败 ${j.failed_files}` : ''}</span>
+                <span class="muted" style="margin-left:auto">${esc((j.updated_at || '').slice(0, 16).replace('T', ' '))}</span>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>` : ''}
+
+        <div class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+            <h4 style="margin:0">已入库文档（共 ${docTotal} 篇 · 第 ${state.docPage}/${docTotalPages} 页）</h4>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <input id="doc-q" value="${esc(state.docQuery)}" placeholder="按标题/文件名/标签筛选…" style="width:190px;padding:6px 10px;font-size:12.5px" />
+              <select id="doc-dom-filter" style="padding:6px 10px;font-size:12.5px">
+                <option value="">全部领域</option>
+                ${docDomains.map((d) => `<option value="${esc(d.domain)}" ${state.docDomain === d.domain ? 'selected' : ''}>${esc(d.domain)} (${d.count})</option>`).join('')}
+              </select>
+              <button id="doc-filter-go" class="btn-ghost btn-xs">筛选</button>
+              <button id="doc-prev" class="btn-ghost btn-xs" ${state.docPage <= 1 ? 'disabled' : ''}>上一页</button>
+              <button id="doc-next" class="btn-ghost btn-xs" ${state.docPage >= docTotalPages ? 'disabled' : ''}>下一页</button>
+            </div>
+          </div>
+          ${docs.length === 0 ? '<div class="empty">当前筛选条件下没有已审核入库的文档。</div>' : `
+          <table>
+            <thead><tr><th>标题 / 自动标签</th><th>空间 / 领域</th><th>格式</th><th>页数 / 引擎</th><th>更新时间</th><th>操作</th></tr></thead>
+            <tbody>
+              ${docs.map((d) => `
+                <tr>
+                  <td>
+                    <b>${esc(d.title)}</b>
+                    <div class="muted" style="font-size:11.5px">${esc(d.file_name)} ${(d.tags || []).slice(0, 4).map((t) => `<span style="margin-left:4px;color:var(--brand)">#${esc(t)}</span>`).join('')}</div>
+                  </td>
+                  <td><span class="badge badge-neutral">${esc(d.namespace)}</span> <span class="badge">${esc(d.domain)}</span></td>
+                  <td>${esc(d.file_type)}</td>
+                  <td>${d.page_count || '-'} / ${esc((d.ocr_engines || []).join(','))}</td>
+                  <td class="muted">${esc(d.updated_at.slice(0, 16).replace('T', ' '))}</td>
+                  <td style="white-space:nowrap">
+                    <button class="btn-ghost btn-xs open-doc" data-id="${esc(d.id)}" data-ns="${esc(d.namespace)}">阅读</button>
+                    <button class="btn-ghost btn-xs kg-doc" data-id="${esc(d.id)}" data-ns="${esc(d.namespace)}">图谱</button>
+                    ${isAdmin() ? `<button class="btn-danger-xs del-doc" data-id="${esc(d.id)}" data-ns="${esc(d.namespace)}">删除</button>` : ''}
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>`}
+        </div>
+      `;
+
+      root.querySelectorAll('.it-btn').forEach((b) => {
+        b.onclick = () => { state.ingestTab = b.dataset.it; renderLibrary(root); };
+      });
+      const jr = document.getElementById('jobs-refresh');
+      if (jr) jr.onclick = () => renderLibrary(root);
+      const dfGo = document.getElementById('doc-filter-go');
+      const applyDocFilter = () => {
+        state.docQuery = (document.getElementById('doc-q')?.value || '').trim();
+        state.docDomain = document.getElementById('doc-dom-filter')?.value || '';
+        state.docPage = 1;
+        renderLibrary(root);
+      };
+      if (dfGo) dfGo.onclick = applyDocFilter;
+      const dqIn = document.getElementById('doc-q');
+      if (dqIn) dqIn.onkeydown = (e) => { if (e.key === 'Enter') applyDocFilter(); };
+      const ddSel = document.getElementById('doc-dom-filter');
+      if (ddSel) ddSel.onchange = applyDocFilter;
+      const dPrev = document.getElementById('doc-prev');
+      if (dPrev) dPrev.onclick = () => { if (state.docPage > 1) { state.docPage -= 1; renderLibrary(root); } };
+      const dNext = document.getElementById('doc-next');
+      if (dNext) dNext.onclick = () => { if (state.docPage < docTotalPages) { state.docPage += 1; renderLibrary(root); } };
+
+      const drawQueue = () => {
+        const host = document.getElementById('upload-queue-host');
+        const sum = document.getElementById('queue-summary');
+        if (!host) return;
+        if (!state.uploadQueue.length) { host.innerHTML = ''; if (sum) sum.textContent = ''; return; }
+        const done = state.uploadQueue.filter((q) => !['queued', 'uploading'].includes(q.status)).length;
+        if (sum) sum.textContent = `队列进度：${done} / ${state.uploadQueue.length}`;
+        host.innerHTML = `<div class="queue-box">${state.uploadQueue.map((q) => `
+          <div class="queue-row">
+            <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(q.relPath)}">${esc(q.relPath)}</span>
+            <span class="muted" style="font-size:11.5px">${esc(q.detail || '')}</span>
+            ${qStatusBadge(q.status)}
+          </div>
+        `).join('')}</div>`;
+      };
+
+      const enqueueAndUpload = async (entries) => {
+        if (!entries.length) return;
+        const domain = (document.getElementById('up-domain')?.value || '').trim() || 'auto';
+        const tags = (document.getElementById('up-tags')?.value || '').trim();
+        const batchId = 'bat_' + Date.now().toString(36);
+        const batchItems = entries.map((e) => ({ file: e.file, relPath: e.relPath || e.file.name, status: 'queued', detail: '' }));
+        state.uploadQueue = [...batchItems, ...state.uploadQueue].slice(0, 100);
+        drawQueue();
+
+        for (const item of batchItems) {
+          item.status = 'uploading';
+          drawQueue();
+          const fd = new FormData();
+          fd.append('file', item.file);
+          fd.append('namespace', state.namespace);
+          fd.append('domain', domain);
+          fd.append('tags', tags);
+          fd.append('relative_path', item.relPath);
+          fd.append('batch_id', batchId);
+          const isZip = (item.file?.name || '').toLowerCase().endsWith('.zip');
+          if (isZip) fd.append('async', '1');
+          try {
+            const r = await api('/api/v1/kb/import', { method: 'POST', body: fd });
+            if (r.queued && r.job) {
+              item.status = 'imported';
+              item.detail = `已提交后台异步队列 (${r.job.id})`;
+            } else if (r.archive) {
+              item.status = r.pending ? 'pending' : 'imported';
+              item.detail = r.pending
+                ? `ZIP 拆包：送审 ${r.submitted} 份 · 忽略 ${r.skipped}`
+                : `ZIP 拆包：入库 ${r.imported} · 去重 ${r.duplicates} · 忽略 ${r.skipped}`;
+            } else if (r.pending) {
+              item.status = 'pending';
+              item.detail = `领域：${r.submission.domain}`;
+            } else if (r.duplicate) {
+              item.status = 'duplicate';
+              item.detail = '内容已存在';
+            } else {
+              item.status = 'imported';
+              item.detail = `领域：${r.doc.domain}`;
+            }
+          } catch (err) {
+            item.status = 'error';
+            item.detail = err.message;
+          }
+          drawQueue();
+        }
+        await loadNamespaces();
+        renderLibrary(root);
+      };
+
+      if (itab === 'files') {
+        drawQueue();
+        const dz = document.getElementById('kb-dropzone');
+        const inMulti = document.getElementById('in-multi');
+        const inDir = document.getElementById('in-dir');
+        const inZip = document.getElementById('in-zip');
+        document.getElementById('pick-multi-btn').onclick = (e) => { e.stopPropagation(); inMulti.click(); };
+        document.getElementById('pick-dir-btn').onclick = (e) => { e.stopPropagation(); inDir.click(); };
+        document.getElementById('pick-zip-btn').onclick = (e) => { e.stopPropagation(); inZip.click(); };
+        dz.onclick = () => inMulti.click();
+        dz.ondragover = (e) => { e.preventDefault(); dz.classList.add('dragover'); };
+        dz.ondragleave = () => dz.classList.remove('dragover');
+        dz.ondrop = async (e) => {
+          e.preventDefault();
+          dz.classList.remove('dragover');
+          const entries = await collectDroppedFiles(e.dataTransfer);
+          enqueueAndUpload(entries);
+        };
+        inMulti.onchange = () => enqueueAndUpload([...inMulti.files].map((f) => ({ file: f, relPath: f.name })));
+        inDir.onchange = () => enqueueAndUpload([...inDir.files].map((f) => ({ file: f, relPath: f.webkitRelativePath || f.name })));
+        inZip.onchange = () => enqueueAndUpload([...inZip.files].map((f) => ({ file: f, relPath: f.name })));
+      }
+
+      if (itab === 'paste') {
+        const ptArea = document.getElementById('pt-text');
+        const hint = document.getElementById('paste-hint');
+        ptArea.onpaste = async (e) => {
+          const imgItem = [...(e.clipboardData?.items || [])].find((it) => it.type.startsWith('image/'));
+          if (!imgItem) return;
+          e.preventDefault();
+          const f = imgItem.getAsFile();
+          if (!f) return;
+          hint.textContent = '检测到剪贴板截图，正在上传并触发离线 OCR…';
+          const fd = new FormData();
+          fd.append('file', f, `clip_${Date.now()}.png`);
+          fd.append('namespace', state.namespace);
+          fd.append('title', document.getElementById('pt-title').value || `剪贴板截图_${new Date().toLocaleTimeString()}`);
+          fd.append('domain', document.getElementById('pt-domain').value || '截图笔记');
+          try {
+            const r = await api('/api/v1/kb/import', { method: 'POST', body: fd });
+            alert(r.pending ? '截图已提交超级管理员审核' : '截图已通过 OCR 入库');
+            await loadNamespaces();
+            renderLibrary(root);
+          } catch (err) { hint.textContent = err.message; }
+        };
+        document.getElementById('pt-submit').onclick = async () => {
+          const text = ptArea.value.trim();
+          if (!text) return alert('请先粘贴文本内容');
+          try {
+            const r = await api('/api/v1/kb/import', {
+              method: 'POST',
+              body: JSON.stringify({
+                namespace: state.namespace,
+                title: document.getElementById('pt-title').value.trim(),
+                domain: document.getElementById('pt-domain').value.trim() || '通用文档',
+                text,
+              }),
+            });
+            alert(r.pending ? `已提交《${r.submission.title}》等待超级管理员审核` : (r.duplicate ? '内容已存在，跳过重复入库' : '文本已成功入库'));
+            await loadNamespaces();
+            renderLibrary(root);
+          } catch (err) { alert(err.message); }
+        };
+        document.getElementById('url-submit').onclick = async () => {
+          const url = document.getElementById('url-in').value.trim();
+          if (!url) return alert('请输入网址');
+          hint.textContent = '正在抓取并清洗网页正文…';
+          try {
+            const r = await api('/api/v1/kb/import_url', {
+              method: 'POST',
+              body: JSON.stringify({
+                namespace: state.namespace,
+                url,
+                title: document.getElementById('url-title').value.trim(),
+                domain: document.getElementById('url-domain').value.trim() || '网页资料',
+              }),
+            });
+            alert(r.pending ? `网页《${r.submission.title}》已提交审核` : '网页正文已成功入库');
+            await loadNamespaces();
+            renderLibrary(root);
+          } catch (err) { hint.textContent = err.message; }
+        };
+      }
+
+      if (itab === 'sync' && isAdmin()) {
+        document.getElementById('sync-save-run').onclick = async () => {
+          const folder_path = document.getElementById('sync-path').value.trim();
+          const out = document.getElementById('sync-out');
+          if (!folder_path) return alert('请输入本地目录绝对路径');
+          out.textContent = '正在保存配置并扫描目录增量同步…';
+          try {
+            await api(`/api/v1/kb/spaces/${encodeURIComponent(state.namespace)}/sync`, { method: 'PUT', body: JSON.stringify({ folder_path, enabled: true }) });
+            const r = await api(`/api/v1/kb/spaces/${encodeURIComponent(state.namespace)}/sync/run`, { method: 'POST' });
+            out.textContent = `同步完成（${r.duration_ms} ms）：新增 ${r.imported} 篇 · 跳过重复 ${r.duplicates} 篇 · 忽略 ${r.skipped} 项`;
+            await loadNamespaces();
+            renderLibrary(root);
+          } catch (err) { out.textContent = '同步失败：' + err.message; }
+        };
+      }
+
+      const chkAll = document.getElementById('sub-chk-all');
+      if (chkAll) {
+        chkAll.onchange = () => root.querySelectorAll('.sub-chk').forEach((c) => { c.checked = chkAll.checked; });
+      }
+      const runBatchReview = async (action) => {
+        const ids = [...root.querySelectorAll('.sub-chk:checked')].map((c) => c.value);
+        if (!ids.length) return alert('请先勾选至少一条待审记录');
+        const override_domain = (document.getElementById('batch-dom')?.value || '').trim();
+        const review_note = action === 'reject' ? (prompt('可选：填写批量驳回原因：') ?? '') : '';
+        await api('/api/v1/kb/submissions/batch', {
+          method: 'POST',
+          body: JSON.stringify({ ids, action, review_note, override_domain }),
+        });
+        await loadNamespaces();
+        renderLibrary(root);
+      };
+      const ba = document.getElementById('batch-approve');
+      if (ba) ba.onclick = () => runBatchReview('approve');
+      const br = document.getElementById('batch-reject');
+      if (br) br.onclick = () => runBatchReview('reject');
+
+      root.querySelectorAll('.sub-approve').forEach((b) => {
+        b.onclick = async () => {
+          try {
+            await api(`/api/v1/kb/submissions/${encodeURIComponent(b.dataset.id)}/approve`, { method: 'POST', body: JSON.stringify({}) });
+            await loadNamespaces();
+            renderLibrary(root);
+          } catch (e) { alert(e.message); }
+        };
+      });
+      root.querySelectorAll('.sub-reject').forEach((b) => {
+        b.onclick = async () => {
+          const reason = prompt('可选：填写驳回原因（将展示给提交人）：') ?? '';
+          try {
+            await api(`/api/v1/kb/submissions/${encodeURIComponent(b.dataset.id)}/reject`, { method: 'POST', body: JSON.stringify({ review_note: reason }) });
+            renderLibrary(root);
+          } catch (e) { alert(e.message); }
+        };
+      });
+      root.querySelectorAll('.open-doc').forEach((b) => (b.onclick = () => {
+        state.activeDocId = b.dataset.id;
+        state.activeDocNs = b.dataset.ns || state.namespace;
+        state.readerPageNo = 1;
+        state.readerBbox = [];
+        state.readerHit = null;
+        setTab('reader');
+      }));
+      root.querySelectorAll('.kg-doc').forEach((b) => (b.onclick = () => {
+        if (b.dataset.ns) { state.namespace = b.dataset.ns; document.getElementById('ns-select').value = state.namespace; }
+        state.kgFocusId = 'doc:' + b.dataset.id;
+        setTab('graph');
+      }));
+      root.querySelectorAll('.del-doc').forEach((b) => (b.onclick = async () => {
+        if (!confirm('确认删除该文档及其页图与索引？')) return;
+        await api(`/api/v1/kb/docs/${encodeURIComponent(b.dataset.id)}?namespace=${encodeURIComponent(b.dataset.ns || state.namespace)}`, { method: 'DELETE' });
+        await loadNamespaces();
+        renderLibrary(root);
+      }));
+    }
+
+    /** 从引用/检索命中进入阅读页：带上原文片段位置，交给阅读页高亮定位。 */
+    function openCitation(c) {
+      state.activeDocId = c.doc_id;
+      state.activeDocNs = c.namespace || state.namespace;
+      state.readerPageNo = c.page_no || 1;
+      state.readerBbox = c.bbox || [];
+      // 能精确高亮命中片段的视图优先：页图带页框坐标就看原件，否则看结构化文本
+      state.readerViewMode = c.page_no && (c.bbox || []).length === 4 ? 'image' : 'text';
+      state.readerHit = { char_start: c.char_start || 0, char_end: c.char_end || 0, start_line: c.start_line || 0, end_line: c.end_line || 0, section_path: c.section_path || '' };
+      setTab('reader');
+    }
+
+    async function renderReader(root) {
+      if (!state.activeDocId) {
+        root.innerHTML = '<div class="card empty">请先在「检索」或「知识库」选择一篇文档进入双栏阅读。</div>';
+        return;
+      }
+      const docNs = state.activeDocNs || state.namespace;
+      // 经由 MCP get_knowledge 读取完整文档
+      const doc = await mcpCall('get_knowledge', { id: state.activeDocId, namespace: docNs });
+      if (!doc || doc.error) {
+        root.innerHTML = `<div class="card empty">${esc(doc?.error || '文档不存在或无权访问')}</div>`;
+        return;
+      }
+      const hasPages = (doc.pages || []).length > 0;
+      const mode = hasPages && state.readerViewMode === 'image' ? 'image' : 'text';
+      const curPage = Math.max(1, Math.min(doc.page_count || 1, state.readerPageNo));
+      const box = state.readerBbox || [];
+      const boxHtml = box.length === 4 ? `<div class="bbox-hl" style="left:${box[0]*100}%;top:${box[1]*100}%;width:${(box[2]-box[0])*100}%;height:${(box[3]-box[1])*100}%"></div>` : '';
+      const hit = state.readerHit;
+      const hitText = hit ? [hit.section_path ? hit.section_path.split(' > ').slice(-2).join(' › ') : '', mode === 'image' ? `第 ${curPage} 页` : hit.start_line ? `L${hit.start_line}–L${hit.end_line}` : ''].filter(Boolean).join(' · ') : '';
+      // 关系按类型分组（与图谱页共用 LumaKG.incidentOf）：对称的强关联/概念不分子父方向，仅有向的自定义边才分上下游
+      const trace = doc.kg_trace || {};
+      const inc = window.LumaKG ? window.LumaKG.incidentOf(trace, (trace.center || {}).id) : {};
+      const relRows = [
+        ['所属领域', inc.domains || []], ['涉及概念', inc.concepts || []], ['强关联文档', inc.related || []],
+        ['上游', inc.up || []], ['下游', inc.down || []],
+      ].filter(([, xs]) => xs.length).map(([label, xs]) => `
+        <div class="rel-row"><b>${label}</b><div class="rel-chips">${xs.map(({ n, e }) => (n.kind === 'doc' && n.ref_id
+          ? `<button type="button" class="rel-chip jump-rel" data-id="${esc(n.ref_id)}" data-ns="${esc(n.namespace || '')}" title="${esc(e.note || '打开这篇文档')}">${esc(n.label)}</button>`
+          : `<span class="rel-chip" title="${esc(e.note || '')}">${esc(n.label)}</span>`)).join('')}</div></div>`).join('');
+
+      root.innerHTML = `
+        <div class="reader-grid">
+          <div class="card">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+              <h3 style="margin:0;font-size:17px">${esc(doc.title)}</h3>
+              <span class="badge badge-neutral">${esc(doc.namespace)}</span>
+              ${doc.domain && doc.domain !== '未分类' ? `<span class="badge">${esc(doc.domain)}</span>` : ''}
+              <div class="seg" style="margin-left:auto">
+                <button id="rv-text" class="${mode === 'text' ? 'active' : ''}">结构化文本</button>
+                <button id="rv-img" class="${mode === 'image' ? 'active' : ''}" ${!hasPages ? 'disabled' : ''}>原件页图 (${doc.page_count})</button>
+              </div>
+            </div>
+            ${hitText ? `<div class="hit-banner">${icon('book', 14)}<span>已定位检索命中片段 · ${esc(hitText)}</span><button type="button" id="hit-clear" class="btn-ghost btn-xs">清除高亮</button></div>` : ''}
+            ${
+              mode === 'image'
+                ? `<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">
+                     <button id="pg-prev" class="btn-ghost btn-xs" ${curPage <= 1 ? 'disabled' : ''}>上一页</button>
+                     <span class="muted" style="font-size:12.5px">第 ${curPage} / ${doc.page_count} 页</span>
+                     <button id="pg-next" class="btn-ghost btn-xs" ${curPage >= doc.page_count ? 'disabled' : ''}>下一页</button>
+                   </div>
+                   <div class="page-stage"><img src="/api/v1/kb/docs/${esc(doc.id)}/pages/${curPage}/image?namespace=${encodeURIComponent(doc.namespace)}" />${boxHtml}</div>`
+                : '<div class="doc-body" id="doc-body"></div>'
+            }
+          </div>
+          <div style="display:flex;flex-direction:column;gap:14px">
+            <div class="card">
+              <h4 style="margin:0 0 10px">语义关联 <span class="muted" style="font-weight:400;font-size:12px">领域 · 概念 · 强关联</span></h4>
+              ${relRows || '<div class="muted" style="font-size:13px">暂无语义关联</div>'}
+              ${isManager() ? '<button id="go-kg-focus" class="btn-primary" style="width:100%">在语义图谱中展开 / 连边</button>' : '<div class="muted" style="font-size:12px">当前账号为只读检索权限</div>'}
+            </div>
+            <div class="card">
+              <h4 style="margin:0 0 8px">自动相似文档</h4>
+              ${(doc.related_docs || []).length === 0 ? '<div class="muted" style="font-size:13px">暂无高置信度相似文档</div>' : doc.related_docs.map((r) => `
+                <div style="padding:7px 0;border-bottom:1px solid var(--line);font-size:13px">
+                  <a href="#" class="jump-rel" data-id="${esc(r.doc_id)}" style="color:var(--brand);font-weight:600;text-decoration:none">${esc(r.title)}</a>
+                  <div class="muted" style="font-size:11.5px">相似度 ${r.score} · 共享概念：${esc((r.shared_concepts || []).slice(0,4).join(' / '))}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+      const body = document.getElementById('doc-body');
+      if (body) {
+        // Markdown 原文按块渲染并带行号锚点；其余格式保留纯文本，命中片段用字符区间打标
+        const text = doc.text || '(无正文文本)';
+        if (['md', 'markdown'].includes(String(doc.file_type || '').toLowerCase()) && window.LumaMD) {
+          body.appendChild(window.LumaMD.render(text, { anchors: true }));
+          if (hit && hit.start_line) window.LumaMD.markLines(body, hit.start_line, hit.end_line);
+        } else if (hit && hit.char_end > hit.char_start && text !== '(无正文文本)') {
+          body.innerHTML = `<pre class="doc-text">${esc(text.slice(0, hit.char_start))}<mark>${esc(text.slice(hit.char_start, hit.char_end))}</mark>${esc(text.slice(hit.char_end))}</pre>`;
+        } else {
+          body.innerHTML = `<pre class="doc-text">${esc(text)}</pre>`;
+        }
+        const first = body.querySelector('.is-hit, mark');
+        if (first) requestAnimationFrame(() => first.scrollIntoView({ block: 'center' }));
+      }
+      const back = document.getElementById('app-root');
+      document.getElementById('rv-text').onclick = () => { state.readerViewMode = 'text'; renderReader(back); };
+      document.getElementById('rv-img').onclick = () => { state.readerViewMode = 'image'; renderReader(back); };
+      const clearBtn = document.getElementById('hit-clear');
+      if (clearBtn) clearBtn.onclick = () => { state.readerHit = null; state.readerBbox = []; renderReader(back); };
+      const prev = document.getElementById('pg-prev');
+      if (prev) prev.onclick = () => { state.readerPageNo = Math.max(1, curPage - 1); state.readerBbox = []; renderReader(back); };
+      const next = document.getElementById('pg-next');
+      if (next) next.onclick = () => { state.readerPageNo = Math.min(doc.page_count, curPage + 1); state.readerBbox = []; renderReader(back); };
+      const kgBtn = document.getElementById('go-kg-focus');
+      if (kgBtn) kgBtn.onclick = () => {
+        state.namespace = doc.namespace;
+        document.getElementById('ns-select').value = state.namespace;
+        state.kgFocusId = 'doc:' + doc.id;
+        setTab('graph');
+      };
+      root.querySelectorAll('.jump-rel').forEach((a) => (a.onclick = (e) => {
+        e.preventDefault();
+        state.activeDocId = a.dataset.id;
+        state.activeDocNs = a.dataset.ns || doc.namespace;
+        Object.assign(state, { readerPageNo: 1, readerBbox: [], readerHit: null });
+        renderReader(root);
+      }));
+    }
+
+    async function renderGraph(root) {
+      root.innerHTML = '<div id="kg-host"></div>';
+      await window.LumaKG.render(document.getElementById('kg-host'), {
+        api,
+        namespace: state.namespace,
+        allNamespaces: state.allNamespaces,
+        focusNodeId: state.kgFocusId,
+        onOpenDoc: (docId) => { state.activeDocId = docId; state.activeDocNs = state.namespace; Object.assign(state, { readerPageNo: 1, readerBbox: [], readerHit: null }); setTab('reader'); },
+      });
+    }
+
+    async function renderSettings(root) {
+      // 1. 普通用户（只读）：仅个人改密、个人 MCP Token 与已授权空间
+      if (!isManager()) {
+        const [meRes, stg] = await Promise.all([api('/api/v1/auth/me'), api('/api/v1/settings/storage')]);
+        const me = meRes.user;
+        root.innerHTML = `
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+            <div class="card">
+              <h4 style="margin:0 0 10px">我的账号与个人 MCP Token</h4>
+              <div style="font-size:13px;margin-bottom:10px">当前账号：<b>${esc(me.username)}</b>（${esc(me.display_name)} · 普通用户 / 只读）</div>
+              <input id="me-p" type="password" placeholder="输入新密码（至少 6 位）" style="width:100%;margin-bottom:8px" />
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button id="me-save-p" class="btn-primary">修改密码</button>
+                <button id="me-rot-mcp" class="btn-ghost">生成我的 MCP Token</button>
+              </div>
+              <div id="me-mcp-out" class="muted" style="font-size:12px;margin-top:8px;word-break:break-all"></div>
+            </div>
+            <div class="card">
+              <h4 style="margin:0 0 10px">我可检索的知识空间（只读权限）</h4>
+              ${state.namespaces.length === 0 ? '<div class="muted" style="font-size:13px">暂未分配任何知识空间，请联系管理员。</div>' : state.namespaces.map((n) => `
+                <div style="padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;display:flex;align-items:center;justify-content:space-between">
+                  <div><b>${esc(n.name)}</b> <span class="muted">(${esc(n.id)})</span></div>
+                  <span class="badge badge-neutral">只读检索与阅读</span>
+                </div>
+              `).join('')}
+              <div class="muted" style="font-size:12px;margin-top:10px">合计可检索文档：${stg.docs} 篇</div>
+            </div>
+          </div>
+        `;
+        document.getElementById('me-save-p').onclick = async () => {
+          const p = document.getElementById('me-p').value;
+          if (p.length < 6) return alert('新密码至少 6 位');
+          await api('/api/v1/auth/me', { method: 'PUT', body: JSON.stringify({ new_password: p }) });
+          document.getElementById('me-p').value = '';
+          alert('密码已更新');
+        };
+        document.getElementById('me-rot-mcp').onclick = async () => {
+          const r = await api('/api/v1/auth/me', { method: 'PUT', body: JSON.stringify({ rotate_mcp_token: true }) });
+          document.getElementById('me-mcp-out').textContent = '个人 MCP Bearer Token（仅显示一次）：' + r.mcp_token;
+        };
+        return;
+      }
+
+      // 2. 管理员（admin）或超级管理员（superadmin）
+      const superMode = isSuperAdmin();
+      const reqs = [api('/api/v1/users'), api('/api/v1/settings/storage'), api('/api/v1/auth/me')];
+      if (superMode) {
+        reqs.push(
+          api('/api/v1/settings/auth'),
+          api('/api/v1/settings/models'),
+          api('/api/v1/cluster/nodes').catch(() => ({ role: 'standalone', nodes: [] })),
+        );
+      }
+      const [usersRes, stg, meRes, auth, mdl, clusterRes] = await Promise.all(reqs);
+      const clusterNodes = clusterRes?.nodes || [];
+      const clusterRole = clusterRes?.role || 'standalone';
+      const users = usersRes.users || [];
+      const me = meRes.user;
+      const allNs = state.namespaces;
+
+      root.innerHTML = `
+        <div class="card" style="margin-bottom:14px">
+          <h4 style="margin:0 0 8px">1. ${superMode ? '分级用户与知识库授权管理（超级管理员）' : '普通用户管理与知识库授权（管理员）'}</h4>
+          <p class="muted" style="font-size:12.5px;margin:0 0 12px">
+            ${superMode
+              ? '超级管理员可创建「普通用户 / 管理员 / 超级管理员」并审核入库；管理员可导入待审知识、查看图谱并管理普通用户；普通用户仅可检索与阅读。'
+              : '管理员可在自己管辖的知识空间内创建、禁用与授权普通用户（普通用户仅拥有只读检索与阅读权限，看不到知识库与图谱页）。'}
+          </p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px;background:var(--field);border:1px solid var(--line);border-radius:10px;margin-bottom:14px">
+            <input id="nu-u" placeholder="新用户名（如 hr_alice）" style="width:150px" />
+            <input id="nu-name" placeholder="姓名/备注" style="width:115px" />
+            <input id="nu-p" type="password" placeholder="初始密码（>=6位）" style="width:140px" />
+            ${superMode ? `
+            <select id="nu-role">
+              <option value="user">普通用户（只读）</option>
+              <option value="admin">管理员（导入/图谱/建用户）</option>
+              <option value="superadmin">超级管理员（全权/审核）</option>
+            </select>` : '<input type="hidden" id="nu-role" value="user" /><span class="badge badge-neutral">角色：普通用户（只读）</span>'}
+            <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px">
+              <span class="muted">授权空间：</span>
+              ${allNs.map((n) => `<label class="acl-chip"><input type="checkbox" class="nu-sp-r" value="${esc(n.id)}" /> ${esc(n.name)}</label>`).join('')}
+            </div>
+            <button id="nu-create" class="btn-primary">+ 创建账号</button>
+          </div>
+          <table>
+            <thead><tr><th>账号</th><th>角色</th><th>允许访问的知识库（勾选即授权）</th><th>操作</th></tr></thead>
+            <tbody>
+              ${users.map((u) => {
+                const aclSet = new Set((u.spaces || []).map((s) => s.namespace_id));
+                return `
+                <tr data-uid="${esc(u.id)}">
+                  <td>
+                    <b>${esc(u.username)}</b> <span class="muted">(${esc(u.display_name)})</span>
+                    ${u.disabled ? '<span class="badge badge-warn" style="margin-left:4px">已禁用</span>' : ''}
+                    <div class="muted" style="font-size:11px">MCP Token: ${u.has_mcp_token ? '已签发' : '未签发'}</div>
+                  </td>
+                  <td><span class="badge ${u.role === 'superadmin' ? '' : (u.role === 'admin' ? 'badge-warn' : 'badge-neutral')}">${roleLabel(u.role)}</span></td>
+                  <td>
+                    ${u.role === 'superadmin'
+                      ? '<span class="muted" style="font-size:12.5px">超级管理员默认拥有全部物理知识空间权限与审核入库权</span>'
+                      : allNs.map((n) => `<label class="acl-chip"><input type="checkbox" class="acl-r" data-ns="${esc(n.id)}" ${aclSet.has(n.id) ? 'checked' : ''} /> ${esc(n.name)}</label>`).join('')}
+                  </td>
+                  <td style="white-space:nowrap">
+                    ${u.role !== 'superadmin' ? `<button class="btn-primary btn-xs u-save-acl">保存授权</button>` : ''}
+                    <button class="btn-ghost btn-xs u-pwd">改密</button>
+                    <button class="btn-ghost btn-xs u-mcp">MCP Token</button>
+                    <button class="btn-ghost btn-xs u-toggle" data-dis="${u.disabled ? '1' : '0'}">${u.disabled ? '启用' : '禁用'}</button>
+                    ${u.id !== state.user.id ? `<button class="btn-danger-xs u-del">删除</button>` : ''}
+                  </td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+          <div id="user-tok-out" class="muted" style="font-size:12px;margin-top:8px;word-break:break-all"></div>
+        </div>
+
+        ${!superMode ? `
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+          <div class="card">
+            <h4 style="margin:0 0 10px">2. 我的管理员账号与 MCP Token</h4>
+            <div style="font-size:13px;margin-bottom:10px">当前账号：<b>${esc(me.username)}</b>（${esc(me.display_name)} · 管理员）</div>
+            <input id="me-p" type="password" placeholder="输入新密码（至少 6 位）" style="width:100%;margin-bottom:8px" />
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button id="me-save-p" class="btn-primary">修改密码</button>
+              <button id="me-rot-mcp" class="btn-ghost">生成我的 MCP Token</button>
+            </div>
+            <div id="me-mcp-out" class="muted" style="font-size:12px;margin-top:8px;word-break:break-all"></div>
+          </div>
+          <div class="card">
+            <h4 style="margin:0 0 10px">3. 我管辖的知识空间</h4>
+            ${allNs.map((n) => `
+              <div style="padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;display:flex;align-items:center;justify-content:space-between">
+                <div><b>${esc(n.name)}</b> <span class="muted">(${esc(n.id)})</span></div>
+                <span class="badge">可导入待审 · 可看图谱</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>` : `
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+          <div class="card">
+            <h4 style="margin:0 0 8px">2. 物理分库与集群节点路由（当前形态：${esc(clusterRole)}）</h4>
+            <p class="muted" style="font-size:12px;margin:0 0 10px">方案 A（本机 local）与方案 B（远程节点）可混合共存；拆机时先勾选「只读冻结」再 rsync 拷贝目录并切换节点。</p>
+            <table>
+              <thead><tr><th>知识空间</th><th>路由节点</th><th>只读</th><th></th></tr></thead>
+              <tbody>
+                ${allNs.map((ns) => {
+                  const st = (stg.spaces || []).find((x) => x.namespace === ns.id);
+                  const curNode = ns.node_id || 'local';
+                  return `
+                  <tr>
+                    <td>
+                      <b>${esc(ns.name)}</b> <span class="muted" style="font-size:11px">(${esc(ns.id)})</span>
+                      <div class="muted" style="font-size:11px">${curNode === 'local' ? `${st ? st.docs : (ns.doc_count ?? 0)} 篇 · ${fmtBytes(st?.bytes || 0)}` : `远程节点 ${esc(curNode)}`}</div>
+                    </td>
+                    <td>
+                      <select class="ns-node-sel" data-ns="${esc(ns.id)}" style="padding:4px 8px;font-size:12px">
+                        <option value="local" ${curNode === 'local' ? 'selected' : ''}>本机 (local)</option>
+                        ${clusterNodes.map((nd) => `<option value="${esc(nd.id)}" ${curNode === nd.id ? 'selected' : ''}>${esc(nd.name)} (${esc(nd.id)})</option>`).join('')}
+                      </select>
+                    </td>
+                    <td><input type="checkbox" class="ns-ro-chk" data-ns="${esc(ns.id)}" ${ns.read_only ? 'checked' : ''} title="迁移冻结只读" /></td>
+                    <td>${ns.id !== 'default' ? `<button class="btn-danger-xs del-ns" data-ns="${esc(ns.id)}">删库</button>` : ''}</td>
+                  </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+            <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)">
+              <div style="font-size:12.5px;font-weight:700;margin-bottom:6px">远程物理节点（方案 B 水平扩容）</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+                <input id="cn-id" placeholder="节点ID (如 node_rd)" style="width:110px;font-size:12px;padding:5px 8px" />
+                <input id="cn-name" placeholder="名称 (如 研发节点)" style="width:110px;font-size:12px;padding:5px 8px" />
+                <input id="cn-url" placeholder="内网地址 http://10.0.1.12:8787" style="flex:1;min-width:170px;font-size:12px;padding:5px 8px" />
+                <input id="cn-sec" type="password" placeholder="HMAC 共享密钥" style="width:120px;font-size:12px;padding:5px 8px" />
+                <button id="cn-add" class="btn-primary btn-xs">保存节点</button>
+              </div>
+              ${clusterNodes.length === 0 ? '<div class="muted" style="font-size:12px">未配置远程节点（当前纯方案 A 单机运行）。</div>' : `
+              <div style="display:flex;flex-direction:column;gap:5px">
+                ${clusterNodes.map((nd) => `
+                  <div style="display:flex;align-items:center;gap:8px;font-size:12px;padding:4px 0;border-bottom:1px solid var(--line)">
+                    <b>${esc(nd.name)}</b> <span class="muted">(${esc(nd.id)} · ${esc(nd.base_url)})</span>
+                    <span class="badge ${nd.status === 'online' ? '' : 'badge-neutral'}">${esc(nd.status || 'unknown')}</span>
+                    <button class="btn-ghost btn-xs cn-probe" data-id="${esc(nd.id)}" style="margin-left:auto">检测</button>
+                    <button class="btn-danger-xs cn-del" data-id="${esc(nd.id)}">移除</button>
+                  </div>
+                `).join('')}
+              </div>`}
+            </div>
+          </div>
+
+          <div class="card">
+            <h4 style="margin:0 0 10px">3. 全局安全门禁与引擎维护</h4>
+            <label style="display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:13px">
+              <input type="checkbox" id="s-auth-en" ${auth.enabled ? 'checked' : ''} /> 开启多用户登录保护（关闭时本机默认以超级管理员直通）
+            </label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+              <button id="s-auth-save" class="btn-primary">保存门禁开关</button>
+              <button id="s-auth-kick" class="btn-ghost">一键全端下线</button>
+              <button id="s-reindex" class="btn-ghost">全量重建派生索引</button>
+              <button id="s-backup" class="btn-ghost">升级前在线热备份</button>
+            </div>
+            <div style="font-size:12px;line-height:1.75" class="muted">
+              <div>平滑升级架构（Schema 自动迁移 · 语义图谱自动投影 · PDF 按需页图 LRU · 异步入库队列 · 检索/向量插件化）</div>
+              <div>检索引擎：${esc(stg.plugins.lexical)} + ${esc(stg.plugins.rankers.join(' → '))} + ${esc(stg.plugins.relation)}</div>
+              <div>本地 OCR：优先 ${esc(stg.ocr.preferred_ocr)}（PyMuPDF: ${stg.ocr.pymupdf ? '✓' : '✗'} · Pix2Text: ${stg.ocr.pix2text ? '✓' : '✗'} · RapidOCR: ${stg.ocr.rapidocr ? '✓' : '✗'}）</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h4 style="margin:0 0 10px">4. 按需大模型配置（可选，不配也可 0 Token 运行）</h4>
+            <select id="m-proto" style="width:100%;margin-bottom:8px">
+              <option value="openai" ${mdl.protocol === 'openai' ? 'selected' : ''}>OpenAI 兼容（DeepSeek / 智谱 / Kimi / OpenAI）</option>
+              <option value="anthropic" ${mdl.protocol === 'anthropic' ? 'selected' : ''}>Anthropic</option>
+              <option value="ollama" ${mdl.protocol === 'ollama' ? 'selected' : ''}>本机 Ollama（免密钥）</option>
+            </select>
+            <input id="m-url" value="${esc(mdl.base_url)}" placeholder="Base URL（例如 http://127.0.0.1:11434）" style="width:100%;margin-bottom:8px" />
+            <input id="m-id" value="${esc(mdl.model_id)}" placeholder="Model ID（例如 qwen2.5:14b / deepseek-chat）" style="width:100%;margin-bottom:8px" />
+            <input id="m-key" type="password" placeholder="${mdl.has_api_key ? '已保存密钥（留空保持不变）' : 'API Key（Ollama 留空）'}" style="width:100%;margin-bottom:10px" />
+            <button id="m-save" class="btn-primary">保存模型配置</button>
+          </div>
+
+          <div class="card">
+            <h4 style="margin:0 0 10px">5. MCP 协议接入示例（Cursor / Claude）</h4>
+            <pre style="background:var(--field);border:1px solid var(--line);padding:10px;border-radius:9px;font-size:12px;overflow:auto">{
+  "mcpServers": {
+    "luma": {
+      "command": "python3",
+      "args": ["${esc(stg.backend_dir)}/kb_mcp.py"],
+      "env": {
+        "LUMA_DATA": "${esc(stg.data_root)}",
+        "LUMA_MCP_TOKEN": "lma_在此填入对应用户的Token"
+      }
+    }
+  }
+}</pre>
+          </div>
+        </div>`}
+      `;
+
+      document.getElementById('nu-create').onclick = async () => {
+        const username = document.getElementById('nu-u').value.trim();
+        const display_name = document.getElementById('nu-name').value.trim();
+        const password = document.getElementById('nu-p').value;
+        const role = document.getElementById('nu-role').value;
+        const spaces = [...document.querySelectorAll('.nu-sp-r:checked')].map((el) => ({ namespace_id: el.value, can_write: role === 'admin' }));
+        try {
+          await api('/api/v1/users', { method: 'POST', body: JSON.stringify({ username, display_name, password, role, spaces }) });
+          renderSettings(root);
+        } catch (e) { alert(e.message); }
+      };
+
+      root.querySelectorAll('tr[data-uid]').forEach((tr) => {
+        const uid = tr.dataset.uid;
+        const saveBtn = tr.querySelector('.u-save-acl');
+        if (saveBtn) {
+          saveBtn.onclick = async () => {
+            const spaces = [...tr.querySelectorAll('.acl-r:checked')].map((el) => ({ namespace_id: el.dataset.ns, can_write: false }));
+            await api(`/api/v1/users/${encodeURIComponent(uid)}`, { method: 'PUT', body: JSON.stringify({ spaces }) });
+            alert('该账号的知识库授权已保存并立即生效');
+            renderSettings(root);
+          };
+        }
+        tr.querySelector('.u-pwd').onclick = async () => {
+          const np = prompt('请输入新密码（至少 6 位）：');
+          if (!np) return;
+          try {
+            await api(`/api/v1/users/${encodeURIComponent(uid)}`, { method: 'PUT', body: JSON.stringify({ new_password: np }) });
+            alert('密码已重置');
+          } catch (e) { alert(e.message); }
+        };
+        tr.querySelector('.u-mcp').onclick = async () => {
+          const r = await api(`/api/v1/users/${encodeURIComponent(uid)}`, { method: 'PUT', body: JSON.stringify({ rotate_mcp_token: true }) });
+          document.getElementById('user-tok-out').textContent = `用户 ${r.user.username} 的新 MCP Bearer Token（仅显示一次）：${r.mcp_token}`;
+        };
+        tr.querySelector('.u-toggle').onclick = async (e) => {
+          const curDis = e.target.dataset.dis === '1';
+          try {
+            await api(`/api/v1/users/${encodeURIComponent(uid)}`, { method: 'PUT', body: JSON.stringify({ disabled: !curDis }) });
+            renderSettings(root);
+          } catch (err) { alert(err.message); }
+        };
+        const delBtn = tr.querySelector('.u-del');
+        if (delBtn) {
+          delBtn.onclick = async () => {
+            if (!confirm('确认删除该账号？')) return;
+            try {
+              await api(`/api/v1/users/${encodeURIComponent(uid)}`, { method: 'DELETE' });
+              renderSettings(root);
+            } catch (err) { alert(err.message); }
+          };
+        }
+      });
+
+      if (!superMode) {
+        document.getElementById('me-save-p').onclick = async () => {
+          const p = document.getElementById('me-p').value;
+          if (p.length < 6) return alert('新密码至少 6 位');
+          await api('/api/v1/auth/me', { method: 'PUT', body: JSON.stringify({ new_password: p }) });
+          document.getElementById('me-p').value = '';
+          alert('密码已更新');
+        };
+        document.getElementById('me-rot-mcp').onclick = async () => {
+          const r = await api('/api/v1/auth/me', { method: 'PUT', body: JSON.stringify({ rotate_mcp_token: true }) });
+          document.getElementById('me-mcp-out').textContent = '个人 MCP Bearer Token（仅显示一次）：' + r.mcp_token;
+        };
+      } else {
+        root.querySelectorAll('.ns-node-sel').forEach((sel) => (sel.onchange = async () => {
+          await api(`/api/v1/kb/namespaces/${encodeURIComponent(sel.dataset.ns)}/routing`, {
+            method: 'PATCH', body: JSON.stringify({ node_id: sel.value }),
+          });
+          await loadNamespaces();
+          renderSettings(root);
+        }));
+        root.querySelectorAll('.ns-ro-chk').forEach((chk) => (chk.onchange = async () => {
+          await api(`/api/v1/kb/namespaces/${encodeURIComponent(chk.dataset.ns)}/routing`, {
+            method: 'PATCH', body: JSON.stringify({ read_only: chk.checked }),
+          });
+          await loadNamespaces();
+          renderSettings(root);
+        }));
+        const cnAdd = document.getElementById('cn-add');
+        if (cnAdd) cnAdd.onclick = async () => {
+          const id = (document.getElementById('cn-id').value || '').trim();
+          const name = (document.getElementById('cn-name').value || '').trim();
+          const base_url = (document.getElementById('cn-url').value || '').trim();
+          const secret = (document.getElementById('cn-sec').value || '').trim();
+          if (!id || !base_url) return alert('请填写节点 ID 与内网地址');
+          await api('/api/v1/cluster/nodes', { method: 'POST', body: JSON.stringify({ id, name: name || id, base_url, secret }) });
+          renderSettings(root);
+        };
+        root.querySelectorAll('.cn-probe').forEach((b) => (b.onclick = async () => {
+          const r = await api(`/api/v1/cluster/nodes/${encodeURIComponent(b.dataset.id)}/probe`, { method: 'POST' });
+          alert(r.online ? `节点在线 · 版本 ${r.app_version} · 延迟 ${r.latency_ms}ms` : `节点不可达：${r.error || r.status}`);
+          renderSettings(root);
+        }));
+        root.querySelectorAll('.cn-del').forEach((b) => (b.onclick = async () => {
+          if (!confirm(`确定移除节点 ${b.dataset.id} 吗？`)) return;
+          await api(`/api/v1/cluster/nodes/${encodeURIComponent(b.dataset.id)}`, { method: 'DELETE' });
+          renderSettings(root);
+        }));
+        root.querySelectorAll('.del-ns').forEach((b) => {
+          b.onclick = async () => {
+            const nsId = b.dataset.ns;
+            if (!confirm(`危险操作：确认永久删除知识空间「${nsId}」及其独立物理目录 spaces/${nsId}/ 下的全部文档与索引？`)) return;
+            await api(`/api/v1/kb/namespaces/${encodeURIComponent(nsId)}`, { method: 'DELETE' });
+            await loadNamespaces();
+            renderSettings(root);
+          };
+        });
+        document.getElementById('s-auth-save').onclick = async () => {
+          await api('/api/v1/settings/auth', { method: 'PUT', body: JSON.stringify({ enabled: document.getElementById('s-auth-en').checked }) });
+          alert('门禁设置已保存');
+          await boot();
+        };
+        document.getElementById('s-auth-kick').onclick = async () => {
+          await api('/api/v1/settings/auth', { method: 'PUT', body: JSON.stringify({ revoke_all: true }) });
+          alert('已撤销全部历史会话');
+        };
+        const bkBtn = document.getElementById('s-backup');
+        if (bkBtn) bkBtn.onclick = async () => {
+          bkBtn.disabled = true;
+          try {
+            const r = await api('/api/v1/admin/backup', { method: 'POST', body: JSON.stringify({ tag: 'manual' }) });
+            alert(`在线热备份完成：${r.backup.backup_name}（涵盖 ${r.backup.spaces.length} 个空间，${fmtBytes(r.backup.bytes || 0)}）`);
+          } finally { bkBtn.disabled = false; }
+        };
+        document.getElementById('s-reindex').onclick = async () => {
+          const r = await api('/api/v1/search/plugins/reindex', { method: 'POST' });
+          alert(`索引重建完成：共 ${r.reindexed_spaces} 个物理空间 / ${r.reindexed_docs} 篇文档，显式图谱人工边完好无损。`);
+        };
+        document.getElementById('m-save').onclick = async () => {
+          await api('/api/v1/settings/models', { method: 'PUT', body: JSON.stringify({ enabled: true, protocol: document.getElementById('m-proto').value, base_url: document.getElementById('m-url').value, model_id: document.getElementById('m-id').value, api_key: document.getElementById('m-key').value }) });
+          alert('模型配置已保存');
+        };
+      }
+    }
+
+    document.getElementById('brand-home').onclick = () => { newChat(); setTab('search'); };
+    document.querySelectorAll('#main-nav button').forEach((b) => (b.onclick = () => setTab(b.dataset.tab)));
+    document.getElementById('ns-select').onchange = (e) => { state.namespace = e.target.value; render(); };
+    document.getElementById('add-ns-btn').onclick = async () => {
+      const name = prompt('新知识空间名称（例如：客户支持 / 人事管理 / 财务管理）：');
+      if (!name || !name.trim()) return;
+      const r = await api('/api/v1/kb/namespaces', { method: 'POST', body: JSON.stringify({ name: name.trim() }) });
+      state.namespace = r.namespace.id;
+      await loadNamespaces();
+      render();
+    };
+    document.getElementById('switch-login-btn').onclick = () => {
+      document.getElementById('login-u').value = '';
+      document.getElementById('login-p').value = '';
+      document.getElementById('login-err').textContent = '';
+      document.getElementById('login-cancel').style.display = state.authRequired ? 'none' : 'inline-block';
+      document.getElementById('login-modal').classList.add('open');
+    };
+    document.getElementById('login-cancel').onclick = () => document.getElementById('login-modal').classList.remove('open');
+    document.getElementById('logout-btn').onclick = async () => { await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'same-origin' }); location.reload(); };
+    document.getElementById('login-submit').onclick = async () => {
+      const err = document.getElementById('login-err');
+      err.textContent = '';
+      try {
+        await api('/api/v1/auth/login', { method: 'POST', body: JSON.stringify({ username: document.getElementById('login-u').value, password: document.getElementById('login-p').value }) });
+        document.getElementById('login-modal').classList.remove('open');
+        await boot();
+      } catch (e) { err.textContent = e.message; }
+    };
+
+    boot();
+  </script>
+</body>
+</html>

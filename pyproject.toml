@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "luma"
+version = "0.1.0"
+description = "寻知 Luma — 纯粹本地知识库检索平台：物理隔离多空间 · 五槽检索微内核 · 语义图谱 · 对话式检索 · MCP 接入"
+requires-python = ">=3.11"
+dependencies = [
+    "starlette>=0.38.0",
+    "uvicorn>=0.30.0",
+    "httpx>=0.27.0",
+    "pillow>=10.0.0",
+    "pymupdf>=1.24.0",
+    "python-multipart>=0.0.9",
+]
+
+[project.scripts]
+luma = "server:main"
+
+[project.optional-dependencies]
+ocr = ["pix2text>=1.1.0"]
+ocr-lite = ["rapidocr-onnxruntime>=1.3.0"]
+dev = ["pytest>=8.0.0"]
+
+[tool.setuptools]
+py-modules = ["auth", "backends", "cluster", "kb_app", "kb_chat", "kb_mcp", "kb_store", "qa", "server"]
+
+[tool.setuptools.packages.find]
+where = ["backend"]
+include = ["core*", "ingest*", "search*"]
