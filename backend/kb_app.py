@@ -186,7 +186,7 @@ def create_kb_app(
                         secret=node["secret"],
                         user=user,
                         tool_name="search_knowledge",
-                        arguments={"query": query, "namespace": nid, "limit": limit},
+                        arguments={"query": query, "namespace": nid, "limit": limit, "domains": list(domains)},
                         timeout=timeout,
                     )
                     return list(res.get("hits") or [])
@@ -458,6 +458,12 @@ def create_kb_app(
     async def kb_import(request: Request) -> JSONResponse:
         """超级管理员直接入库；管理员上传进入待审队列；普通用户禁止导入（403）。"""
         user = _require_manager(request)
+        replace_id = request.query_params.get("replace_id", "")
+        revision = request.query_params.get("revision", "")
+        if replace_id:
+            _require_superadmin(request)
+            if not revision.isdecimal() or len(revision) > 18 or int(revision) < 1:
+                return JSONResponse({"ok": False, "error": "请提供当前文档版本"}, status_code=400)
         await request.body()
         ctype = (request.headers.get("content-type") or "").lower()
         if "multipart/form-data" in ctype:
@@ -494,7 +500,7 @@ def create_kb_app(
             "multipart/form-data" in ctype and str(form.get("async") or "") == "1"
         )
         # ZIP 档案包自动安全拆包批量入库 / 批量送审（支持 async=1 后台异步队列）
-        if unpack_zip and Path(file_name).suffix.lower() == ".zip":
+        if not replace_id and unpack_zip and Path(file_name).suffix.lower() == ".zip":
             try:
                 if async_mode:
                     job = store.submit_async_zip_job(
@@ -549,6 +555,8 @@ def create_kb_app(
         try:
             res = await run_in_threadpool(
                 sp.import_document,
+                replace_id=replace_id,
+                expected_revision=int(revision) if replace_id else 0,
                 file_name=file_name,
                 data=data,
                 title=title,
@@ -832,16 +840,21 @@ def create_kb_app(
         user = request.state.user
         doc_id = request.path_params["doc_id"]
         ns = request.query_params.get("namespace") or ""
-        page_no = None
+        _require_manager(request)
         try:
-            body = await request.json()
-            if isinstance(body, dict):
-                if body.get("page_no"):
-                    page_no = int(body["page_no"])
-                if not ns and body.get("namespace"):
-                    ns = str(body["namespace"])
-        except Exception:
-            pass
+            body = await request.json() if await request.body() else {}
+            if not isinstance(body, dict):
+                raise ValueError
+            page_no = int(body["page_no"]) if body.get("page_no") is not None else None
+            if page_no is not None and page_no < 1:
+                raise ValueError
+            ns = ns or str(body.get("namespace") or "")
+        except (ValueError, TypeError):
+            return JSONResponse({"ok": False, "error": "识别请求或页码无效"}, status_code=400)
+        if ns:
+            proxied = await _maybe_proxy_space(request, user, ns, write=True)
+            if proxied is not None:
+                return proxied
         sp = await run_in_threadpool(store.resolve_doc_space, user, doc_id, namespace=ns, write=True)
         if not sp:
             return JSONResponse({"ok": False, "error": "文档不存在或无写入权限"}, status_code=404)
@@ -997,6 +1010,7 @@ def create_kb_app(
                         query=str(args.get("query") or ""),
                         namespace=str(args.get("namespace") or ""),
                         all_namespaces=bool(args.get("all_namespaces", False)),
+                        domains=(str(args["domain"]),) if args.get("domain") else tuple(args.get("domains") or ()),
                         limit=int(args.get("limit") or 12),
                     )
                     return JSONResponse({

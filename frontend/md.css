@@ -49,8 +49,8 @@ ol.md-list { list-style: decimal; }
 
 /* 引用角标 [n]：对话回答中点击定位右侧来源 */
 .md-cite { display: inline-grid; place-items: center; min-width: 16px; height: 16px; margin: 0 1px; padding: 0 4px; border: 1px solid var(--brand-border); border-radius: 999px; background: var(--brand-soft); color: var(--brand-strong); font: inherit; font-size: 10.5px; font-weight: 700; line-height: 1; vertical-align: 2px; cursor: pointer; }
-.md-cite:hover, .md-cite.is-focus { background: var(--brand); color: #fff; border-color: var(--brand); }
+.md-cite:hover, .md-cite.is-focus { background: var(--brand); color: var(--canvas); border-color: var(--brand); }
 
 /* 检索命中片段高亮（阅读页按行号锚点定位到最小相交块） */
 .md-blk, li.md-item { border-radius: 8px; transition: background .2s, box-shadow .2s; }
-.md-blk.is-hit, li.md-item.is-hit { background: #fff6d6; box-shadow: 0 0 0 6px #fff6d6; }
+.md-blk.is-hit, li.md-item.is-hit { background: var(--warn-bg); box-shadow: 0 0 0 6px var(--warn-bg); }

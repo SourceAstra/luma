@@ -5,8 +5,6 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field, replace
 from collections.abc import Iterable
 import io
-import xml.etree.ElementTree as ET
-import zipfile
 
 from core.primitives import WorkspaceError
 
@@ -15,14 +13,35 @@ PDF_EXTRACTOR_VERSION = "pdf-v2"
 
 MEDIA_TYPES: dict[str, str] = {
     ".md": "text/markdown",
+    ".markdown": "text/markdown",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".bmp": "image/bmp",
+    ".webp": "image/webp",
+    ".tif": "image/tiff",
+    ".tiff": "image/tiff",
     ".txt": "text/plain",
     ".rst": "text/plain",
     ".adoc": "text/plain",
     ".pdf": "application/pdf",
     ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     ".html": "text/html",
     ".htm": "text/html",
 }
+
+# 代码和日志仅按文本读取，不执行内容。
+MEDIA_TYPES.update(dict.fromkeys((
+    ".log", ".csv", ".tsv", ".json", ".jsonl", ".ndjson", ".yaml", ".yml",
+    ".toml", ".ini", ".cfg", ".conf", ".xml", ".sql", ".py", ".pyi",
+    ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".go", ".rs", ".java",
+    ".c", ".h", ".cpp", ".hpp", ".cc", ".cs", ".swift", ".kt", ".kts",
+    ".rb", ".php", ".sh", ".bash", ".zsh", ".ps1", ".bat", ".cmd",
+    ".css", ".scss", ".sass", ".less", ".vue", ".svelte", ".r", ".lua",
+    ".proto", ".graphql", ".dockerfile", ".tex", ".ipynb",
+), "text/plain"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -124,41 +143,18 @@ def extract_pdf_text(source: bytes, *, max_text_bytes: int = MAX_TEXT_BYTES) -> 
 
 
 def extract_docx_text(source: bytes, *, max_text_bytes: int = MAX_TEXT_BYTES) -> str:
-    """安全提取 Word .docx 正文（防 XXE 实体注入与超大解压炸弹）。"""
-    if not source.startswith(b"PK"):
-        raise WorkspaceError("文件内容不是有效的 Word .docx 文档", 422)
-    try:
-        with zipfile.ZipFile(io.BytesIO(source)) as archive:
-            info = archive.getinfo("word/document.xml")
-            if info.file_size > max_text_bytes or len(archive.infolist()) > 10000:
-                raise WorkspaceError("Word 文档正文超过提取上限", 413)
-            xml = archive.read(info)
-    except WorkspaceError:
-        raise
-    except (KeyError, OSError, zipfile.BadZipFile, RuntimeError) as exc:
-        raise WorkspaceError("无法读取 Word .docx 文档", 422) from exc
-    if b"<!DOCTYPE" in xml.upper() or b"<!ENTITY" in xml.upper():
-        raise WorkspaceError("Word 文档含不支持的 XML 声明", 422)
-    try:
-        root = ET.fromstring(xml)
-    except ET.ParseError as exc:
-        raise WorkspaceError("Word 文档正文结构无效", 422) from exc
-    ns = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
-    paragraphs: list[str] = []
-    size = 0
-    for paragraph in root.iter(f"{ns}p"):
-        parts: list[str] = []
-        for node in paragraph.iter():
-            if node.tag == f"{ns}t":
-                parts.append(node.text or "")
-            elif node.tag == f"{ns}tab":
-                parts.append("\t")
-            elif node.tag == f"{ns}br":
-                parts.append("\n")
-        text = "".join(parts)
-        if text:
-            size += len(text.encode("utf-8", errors="ignore")) + 1
-            if size > max_text_bytes:
-                raise WorkspaceError("提取的 Word 正文超过 2 MiB", 413)
-            paragraphs.append(text)
-    return "\n".join(paragraphs)
+    """提取 Word 正文，按行和单元格保留表格结构。"""
+    from ingest.office_extract import extract_docx
+    return extract_docx(source, max_text_bytes)
+
+
+def extract_xlsx_text(source: bytes, *, max_text_bytes: int = MAX_TEXT_BYTES) -> str:
+    """按工作表和单元格坐标提取 Excel 正文。"""
+    from ingest.office_extract import extract_xlsx
+    return extract_xlsx(source, max_text_bytes)
+
+
+def extract_pptx_text(source: bytes, *, max_text_bytes: int = MAX_TEXT_BYTES) -> str:
+    """按演示顺序提取幻灯片正文与表格。"""
+    from ingest.office_extract import extract_pptx
+    return extract_pptx(source, max_text_bytes)

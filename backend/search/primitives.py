@@ -51,6 +51,7 @@ _ZH_QUERY_SPLIT_RE = re.compile(
 _HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
 _FENCE_RE = re.compile(r"^\s*(```|~~~)")
 _ALNUM_TOKEN_RE = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._+-]{0,31}")
+_IDENTIFIER_RE = re.compile(r"[a-zA-Z0-9_][a-zA-Z0-9_./:+\-]*(?:\[[0-9:]+\])?")
 _CJK_SPAN_RE = re.compile(r"[\u4e00-\u9fff]+")
 _SENTENCE_BREAK_RE = re.compile(r"(?<=[。！？!?；;])|\n\s*\n|(?<=\.)\s+")
 _ABBREV_TAIL_RE = re.compile(r"(?:^|[\s(\[])(?:fig|tab|table|eq|ref|sec|no|vol|dr|mr|ms|prof|vs|etc|al|e\.g|i\.e|[a-z]|\d+)\.$", re.I)
@@ -139,6 +140,25 @@ def _fts_quote(token: str) -> str:
     return f'"{clean}"' if any(ch in clean for ch in (" ", "-", ".", "+")) else clean
 
 
+def query_identifiers(query: str) -> tuple[str, ...]:
+    """保留工程标识符的完整拼写；不将普通自然语言单词视为刚性约束。"""
+    return tuple(dict.fromkeys(
+        token.lower() for match in _IDENTIFIER_RE.finditer(query or "")
+        if (token := match.group().rstrip(".:/"))
+        and (any(c in token for c in "_./:+-[]") or any(c.isdigit() for c in token)
+             or (len(token) > 1 and token.isupper())
+             or re.search(r"[a-z][A-Z]", token))
+    ))
+
+
+def identifier_matches(identifier: str, text: str) -> bool:
+    """原文边界校验，防止 FTS 分隔符归一化把不同字段或型号当作同一标识符。"""
+    return re.search(
+        r"(?<![a-zA-Z0-9_])(?<![a-zA-Z0-9_][./:+-])" + re.escape(identifier)
+        + r"(?![a-zA-Z0-9_]|[./:+-][a-zA-Z0-9_])", text, re.I,
+    ) is not None
+
+
 def build_fts_query(query: str) -> ParsedQuery:
     """将自然语言问句或关键词拆解为 FTS5 查询表达式，兼顾 2 字词精确命中与长问句防 0 命中。"""
     raw = (query or "").strip()
@@ -196,6 +216,20 @@ def build_fts_query(query: str) -> ParsedQuery:
         fallback = [t for t in tokenize_for_fts(raw).split() if t][:8]
         fts_tokens = fallback
         term_exprs = [_fts_quote(t) for t in fallback if _fts_quote(t)]
+
+    # 工程标识符沿用旧索引的预处理词元召回，完整拼写由候选原文校验。
+    # 不依赖索引升级，亦不让稀缺词剪枝或 OR 放宽丢失必需字段。
+    identifiers = query_identifiers(raw)
+    if identifiers:
+        anchors = list(dict.fromkeys(
+            part for identifier in identifiers
+            for part in re.findall(r"[^\W_]+", tokenize_for_fts(identifier), re.UNICODE)
+        ))
+        identifier_expr = " AND ".join('"' + part + '"' for part in anchors)
+        if identifier_expr:
+            return ParsedQuery(raw=raw, terms=tuple(dict.fromkeys((*identifiers, *terms))),
+                               fts_tokens=tuple(anchors), strict_expr=identifier_expr,
+                               relaxed_expr=identifier_expr)
 
     # strict_expr 优先前 4 个核心词 AND（用于极少词的精准匹配），relaxed_expr 为全词 OR
     relaxed_expr = " OR ".join(term_exprs[:12])
@@ -385,6 +419,7 @@ def chunk_document(
     overlap_chars: int = 100,
     max_atomic_chars: int = 1800,
     pdf_page_count: int = 0,
+    markdown: bool = True,
 ) -> list[ChunkSpec]:
     """结构感知分块：追踪 Markdown 标题栈，保护表格/代码块，仅产出偏移与分词，不存正文副本。"""
     if not (text or "").strip():
@@ -416,8 +451,10 @@ def chunk_document(
         line_end = offset + len(line)
         offset = line_end
         stripped = line.strip()
+        if line_index and lines[line_index - 1].endswith("\f"):
+            _flush()
 
-        if _FENCE_RE.match(line):
+        if markdown and _FENCE_RE.match(line):
             if not in_fence:
                 _flush()
                 in_fence = True
@@ -435,7 +472,7 @@ def chunk_document(
             buf_end = line_end
             continue
 
-        hm = _HEADING_RE.match(stripped)
+        hm = _HEADING_RE.match(stripped) if markdown else None
         if hm:
             _flush()
             level = len(hm.group(1))
@@ -451,7 +488,7 @@ def chunk_document(
             continue
 
         next_is_separator = line_index + 1 < len(lines) and _TABLE_SEP_RE.match(lines[line_index + 1]) is not None
-        is_table_line = (stripped.startswith("|") and stripped.endswith("|")) or (
+        is_table_line = "\t" in line or (stripped.startswith("|") and stripped.endswith("|")) or (
             "|" in stripped and (next_is_separator or _TABLE_SEP_RE.match(stripped) is not None or (buf_atomic and buf_start is not None))
         )
         cur_section = " > ".join(h for _, h in heading_stack)
@@ -524,12 +561,12 @@ def chunk_document(
             continue
         if acc_start is None:
             acc_sec, acc_start, acc_end = sec, s, e
-        elif sec == acc_sec and (e - acc_start) <= target_chars + 120:
+        elif sec == acc_sec and (e - acc_start) <= target_chars + 120 and "\f" not in text[acc_start:s]:
             acc_end = e
         else:
             prev_s, prev_e, prev_sec = acc_start, acc_end, acc_sec
             _flush_acc()
-            if prev_sec == sec and overlap_chars > 0 and prev_e - prev_s > overlap_chars + 40:
+            if prev_sec == sec and overlap_chars > 0 and prev_e - prev_s > overlap_chars + 40 and "\f" not in text[prev_e - 1:s]:
                 tail_s = max(prev_s + 1, prev_e - overlap_chars)
                 acc_sec, acc_start, acc_end = sec, (tail_s if (e - tail_s) <= target_chars + 180 else s), e
             else:

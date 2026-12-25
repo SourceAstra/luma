@@ -15,7 +15,7 @@ from search.port import (
     RetrievalFilter,
     ScoredCandidate,
 )
-from search.primitives import tokenize_for_fts
+from search.primitives import query_identifiers, tokenize_for_fts
 
 
 def _scope_sql(scope: str, alias: str = "d") -> str:
@@ -149,6 +149,8 @@ class SqliteFts5LexicalPlugin:
 
     def _select_rare_expr(self, db: sqlite3.Connection, pq: ParsedQuery, namespace: str) -> str:
         """基于 concept_stats 挑选最低 DF 的 2-3 个稀缺词构成高选择性查询，避免高频 2-gram 扫库。"""
+        if query_identifiers(pq.raw):
+            return pq.strict_expr or pq.relaxed_expr
         if not pq.terms:
             return pq.strict_expr or pq.relaxed_expr
         if len(pq.terms) <= 2:
@@ -248,7 +250,7 @@ class SqliteFts5LexicalPlugin:
             else:
                 rare_expr = self._select_rare_expr(db, pq, flt.namespace)
                 rare_parts = [p.strip() for p in rare_expr.split(" AND ") if p.strip()]
-                soft_and = " AND ".join(rare_parts[:2]) if len(rare_parts) >= 3 else ""
+                soft_and = " AND ".join(rare_parts[:2]) if len(rare_parts) >= 3 and not query_identifiers(pq.raw) else ""
                 expressions = tuple(dict.fromkeys(e for e in (rare_expr, soft_and, pq.strict_expr) if e))
                 if flt.domains and pq.relaxed_expr:
                     domain_rows = db.execute(

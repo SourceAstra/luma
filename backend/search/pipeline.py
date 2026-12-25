@@ -26,6 +26,7 @@ from search.plugins.lexical.sqlite_fts5 import SqliteFts5LexicalPlugin
 from search.plugins.ranker.builtin import Bm25BusinessRanker, MmrDiversityRanker
 from search.plugins.relation.sqlite_idf_graph import MAX_RELATED_RESULTS, SqliteIdfRelationPlugin
 from search.plugins.vector.null import NullVectorPlugin
+from search.primitives import identifier_matches, query_identifiers
 from search.port import (
     ChunkHit,
     DEFAULT_REGISTRY,
@@ -123,6 +124,34 @@ class RetrievalPipeline:
         limit: int,
         rankers: list[RankerPlugin] | None = None,
     ) -> list[ScoredCandidate]:
+        identifiers = query_identifiers(pq.raw)
+        if identifiers:
+            documents: dict[str, IndexDocument | None] = {}
+            cached_key = None
+            cached_text = ""
+
+            def matches(cand: ScoredCandidate) -> bool:
+                nonlocal cached_key, cached_text
+                meta = cand.meta
+                text = "\n".join(str(meta.get(key) or "") for key in ("title", "section_path"))
+                if self.document_loader:
+                    if cand.doc_key not in documents:
+                        documents[cand.doc_key] = self.document_loader(cand.doc_key)
+                    doc = documents[cand.doc_key]
+                    if doc is not None:
+                        start, end = int(meta.get("char_start") or 0), int(meta.get("char_end") or 0)
+                        body = doc.text[start:end] if isinstance(cand.item_id, int) and end > start else doc.text
+                        text = doc.title + "\n" + str(meta.get("section_path") or "") + "\n" + body
+                elif self.text_loader:
+                    key = (cand.doc_key, str(meta.get("text_hash") or ""))
+                    if cached_key != key:
+                        cached_text = self.text_loader(*key)
+                        cached_key = key
+                    start, end = int(meta.get("char_start") or 0), int(meta.get("char_end") or 0)
+                    text += "\n" + (cached_text[start:end] if end > start else cached_text)
+                return all(identifier_matches(identifier, text) for identifier in identifiers)
+
+            channels = {name: [cand for cand in cands if matches(cand)] for name, cands in channels.items()}
         chain = self.rankers if rankers is None else rankers
         if not chain:
             merged: list[ScoredCandidate] = []

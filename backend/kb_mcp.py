@@ -24,6 +24,7 @@ MCP_TOOLS = [
                 "namespace": {"type": "string"},
                 "all_namespaces": {"type": "boolean", "default": False},
                 "domain": {"type": "string"},
+                "domains": {"type": "array", "items": {"type": "string"}},
                 "limit": {"type": "integer", "default": 10},
             },
             "required": ["query"],
@@ -51,6 +52,7 @@ MCP_TOOLS = [
             "type": "object",
             "properties": {
                 "id": {"type": "string"},
+                "revision": {"type": "integer", "minimum": 1, "description": "可选，按历史版本读取正文快照"},
                 "namespace": {"type": "string"},
             },
             "required": ["id"],
@@ -147,7 +149,7 @@ class PureKBMCPService:
                 str(a.get("query") or ""),
                 namespace=ns,
                 all_namespaces=bool(a.get("all_namespaces", False)),
-                domains=domains,
+                domains=domains or a.get("domains"),
                 limit=int(a.get("limit") or 10),
             )
         if name == "ask_knowledge":
@@ -168,7 +170,7 @@ class PureKBMCPService:
             sp = self.store.resolve_doc_space(actor, doc_id, namespace=ns)
             if not sp:
                 return {"error": "文档不存在或无访问权限"}
-            doc = sp.get_document(doc_id)
+            doc = sp.get_document(doc_id, revision=a.get("revision"))
             return doc if doc else {"error": "文档不存在"}
         if name == "get_evidence":
             doc_id = str(a.get("evidence_id") or "").removeprefix("doc:")
@@ -185,6 +187,8 @@ class PureKBMCPService:
                 "file_name": doc["file_name"],
                 "content_hash": doc["content_hash"],
                 "page_count": doc["page_count"],
+                "revision": doc["revision"],
+                "extraction_status": doc["extraction_status"],
                 "ocr_engines": doc["ocr_engines"],
                 "pages": doc["pages"],
             }

@@ -42,6 +42,7 @@ class IndexDocument:
     namespace: str = "default"      # 商业化预留：多租户 / 多知识库隔离
     acl_tags: tuple[str, ...] = ()  # 商业化预留：团队权限标签
     pdf_page_count: int = 0
+    markdown: bool = True
 
 
 @dataclass(frozen=True, slots=True)

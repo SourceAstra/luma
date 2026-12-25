@@ -32,7 +32,7 @@ class DefaultTextProcessor:
     )
 
     def chunk(self, doc: IndexDocument) -> list[ChunkSpec]:
-        return chunk_document(doc.text, doc.title, pdf_page_count=doc.pdf_page_count)
+        return chunk_document(doc.text, doc.title, pdf_page_count=doc.pdf_page_count, markdown=doc.markdown)
 
     def tokenize(self, text: str) -> str:
         return tokenize_for_fts(text)

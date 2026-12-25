@@ -6,7 +6,7 @@
 
 > 以微光，寻真知 · *Where light meets knowledge.*
 
-**纯粹本地知识库检索平台**：把散落的 PDF / Markdown / 网页 / 截图投喂进同一个入口，获得 0 Token 本地检索、自动语义图谱、对话式检索与高保真阅读，并可通过 MCP 接入 Cursor / Claude。数据全程不出本机。
+**纯粹本地知识库检索平台**：把散落的 PDF / Office / 代码 / 日志 / Markdown / 网页 / 截图投喂进同一个入口，获得 0 Token 本地检索、自动语义图谱、对话式检索与高保真阅读，并可通过 MCP 接入 Cursor / Claude。默认本地提取与检索，外部问答模型会收到所选检索片段。
 
 ## ✨ 特性
 
@@ -18,6 +18,14 @@
 - **高保真阅读**：PDF 保留原件页图并按坐标绘制命中框；Markdown 块级渲染 + KaTeX 公式（本地随包分发，不走 CDN）+ 命中片段高亮定位
 - **MCP 协议**：8 个标准工具与前端共用同一检索内核与权限边界，外部 Agent 无差别接入
 - **平滑升级与联邦集群**：schema 幂等自动迁移 + 在线热备份；支持 1 统一网关 + N 物理数据节点
+
+## 研发资料导入与升级
+
+- DOCX、XLSX、PPTX 直接解析 Office XML。工作表、幻灯片按原顺序提取，表格按行和制表符保留空列。读取已有公式缓存值，缺少缓存时显示公式，不执行宏或重算公式。旧版二进制 Office 文件和嵌入图片中的文字不在提取范围。
+- 源码、配置、日志按 UTF-8 文本读取。检索工程标识符会在候选原文中核对拼写、分隔符和边界，忽略英文大小写。普通文本仍支持中英文全文检索。
+- PDF 优先读取文字层。截图、扫描页和异常文字层使用可选的本地 RapidOCR。安装 `python3 -m pip install -e ".[ocr]"` 后重启服务，管理员可在阅读器重试未识别页。未安装时保留原件和已有文字。历史识别结果不自动重跑。Markdown 的 KaTeX 展示独立保留。
+- 空间库启动时迁移至 v4。超级管理员可在阅读器上传新版本。NAS 手动同步按已绑定的绝对路径识别同一文件，内容变化后更新当前版本，源文件删除不会删除库内文档。旧库没有可靠的来源路径，首次扫描仅按内容去重，不能据文件名自动覆盖旧文档。
+- 版本快照从升级后第一次修改开始保留。当前版本参与检索，历史版本可只读查看正文，删除文档会一并删除历史记录。旧索引可以继续使用，重建索引后存量文档才会采用新的分页和分块规则。
 
 ## 🚀 快速启动
 
@@ -46,7 +54,7 @@ bash run.sh                            # 前台运行，默认 http://127.0.0.1:
 
 ## 🔌 MCP 接入
 
-前端检索与外部 Agent 共用同一套检索内核与权限边界，两种接入方式：
+前端检索与外部 Agent 共用同一套检索内核与权限边界，两种接入方式。完整参数、报文示例与常见问题见 [docs/mcp-guide.md](docs/mcp-guide.md)，架构与权限设计见 [docs/mcp-design.md](docs/mcp-design.md)：
 
 **HTTP（JSON-RPC 2.0）**：`POST http://127.0.0.1:8787/api/v1/mcp`，鉴权头 `Authorization: Bearer lma_...`（每位用户在「设置」签发独立 Token）。
 
@@ -71,7 +79,7 @@ bash run.sh                            # 前台运行，默认 http://127.0.0.1:
 |---|---|
 | `search_knowledge` | 检索有权空间的原文片段，返回行号与页码 |
 | `ask_knowledge` | 基于检索片段的有据问答（未配置模型自动降级） |
-| `get_knowledge` | 读取完整正文、相似文档与上下游关系 |
+| `get_knowledge` | 读取当前正文、历史版本列表与关联资料，传入 revision 可读取对应版本正文 |
 | `get_evidence` | 页图索引、OCR 状态与字符偏移 |
 | `verify_statement` | 基于证据核验陈述（supported / unknown） |
 | `trace_relations` | 语义图谱双向溯源 |
@@ -85,14 +93,15 @@ bash run.sh                            # 前台运行，默认 http://127.0.0.1:
 | `LUMA_DATA` | `<项目>/.data` | 数据根目录 |
 | `LUMA_ROLE` | `standalone` | `standalone` / `gateway` / `node` |
 | `LUMA_NODE_SECRET` | 空 | 联邦集群节点间 HMAC 共享密钥 |
-| `LUMA_LAZY_PDF_RENDER` | `1` | PDF 入库只抽文本与坐标，页图阅读时按需渲染进 LRU（省 ~90% 磁盘） |
+| `LUMA_LAZY_PDF_RENDER` | `1` | PDF 提取文字层与坐标，必要时在内存中识别扫描页，阅读时按需缓存页图 |
 | `LUMA_PAGE_CACHE_MB` | `2048` | 单空间页图缓存上限（MB） |
 | `LUMA_INGEST_WORKERS` | `4` | 异步入库线程池并发度 |
 | `LUMA_LEXICAL_BACKEND` | `sqlite_fts5` | 词汇检索引擎（插件化可替换） |
 | `LUMA_VECTOR_BACKEND` | `none` | 向量引擎（插件化，可接 Qdrant 等） |
-| `LUMA_OCR_BACKEND` / `LUMA_OCR_URL` | `local` / 空 | 本地 OCR 或外置 GPU OCR 服务 |
 
 ## 🧠 架构一览
+
+完整系统设计（存储模型、摄取管线、检索微内核、联邦集群等）见 [docs/design.md](docs/design.md)。
 
 ```
 frontend/            免构建静态单文件（index.html + kg.js + md.js + KaTeX 本地 vendor）
@@ -101,7 +110,7 @@ backend/kb_store.py  空间存储：物理分库、RBAC、图谱投影、会话�
 backend/kb_app.py    全部 HTTP 路由 + 前端托管
 backend/kb_mcp.py    MCP 服务（HTTP 端点 + stdio 入口）
 backend/search/      五槽检索微内核：processor / lexical / vector / ranker / relation（插件可替换）
-backend/ingest/      PDF / DOCX / HTML / OCR 抽取与按需页图渲染
+backend/ingest/      PDF / Office XML / HTML / 代码与日志 / RapidOCR 抽取与按需页图渲染
 ```
 
 - **图谱自动投影**：入库即由 relation 插件计算文档间强关联（共享 ≥2 个高 IDF 概念）与桥接概念（df ≥ 2 的非泛词），投影为 `RELATED` / `MENTIONS` 自动边；人工边不受影响；旧库启动时自动补齐（幂等迁移）。

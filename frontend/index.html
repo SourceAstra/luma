@@ -9,6 +9,16 @@
   <link rel="stylesheet" href="/md.css" />
   <style>
     :root {
+      color-scheme: dark;
+      --canvas:#101815; --surface:#17231f; --subtle:#20312b; --field:#13201b;
+      --ink:#edf6f2; --muted:#adc1b8; --line:#354b42;
+      --brand:#82d6ad; --brand-strong:#a4eac7; --brand-soft:#213e32; --brand-border:#416b57;
+      --warn:#f4c781; --warn-bg:#372e21; --warn-border:#755936;
+      --danger:#ffaaa5; --danger-bg:#422522; --danger-border:#79433d;
+      --ok:#83df9b; --ok-bg:#203f2e; --shadow:none; --shadow-composer:none;
+    }
+    body.theme-light {
+      color-scheme: light;
       --canvas: #f6f8f6; --surface: #ffffff; --subtle: #eff4f0; --field: #f7faf8;
       --ink: #16231f; --muted: #5a6b63; --line: #dfe6e1;
       --brand: #2d6a4f; --brand-strong: #1e523b; --brand-soft: #e3efe8; --brand-border: #c0dacb;
@@ -22,7 +32,7 @@
     body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif; background: var(--canvas); color: var(--ink); -webkit-font-smoothing: antialiased; }
 
     /* 极简素雅顶栏 */
-    header { position: sticky; top: 0; z-index: 20; height: 54px; background: rgba(255,255,255,.88); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); padding: 0 22px; display: flex; align-items: center; gap: 16px; }
+    header { position: sticky; top: 0; z-index: 20; height: 54px; background: var(--surface); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); padding: 0 22px; display: flex; align-items: center; gap: 16px; }
     header > * { flex: none; white-space: nowrap; } /* 窄窗口下顶栏横向滚动，而不是把按钮文字挤成两行 */
     header { overflow-x: auto; scrollbar-width: none; }
     .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15.5px; letter-spacing: -.2px; color: var(--ink); cursor: pointer; }
@@ -164,8 +174,8 @@
     .reader-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
     .doc-body { font-size: 15px; line-height: 1.8; }
     .doc-body .md-view { font-size: 15px; line-height: 1.8; }
-    pre.doc-text mark { background: #fff1a8; color: inherit; border-radius: 3px; padding: 0 1px; }
-    .hit-banner { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 7px 8px 7px 12px; border-radius: 10px; background: #fff6d6; border: 1px solid #f0dc9b; color: #6b5300; font-size: 12.5px; }
+    pre.doc-text mark { background: #fff1a8; color: #332811; border-radius: 3px; padding: 0 1px; }
+    .hit-banner { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 7px 8px 7px 12px; border-radius: 10px; background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn); font-size: 12.5px; }
     .hit-banner > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .rel-row { display: flex; gap: 8px; font-size: 13px; margin-bottom: 10px; }
     .rel-row > b { flex: none; color: var(--muted); font-weight: 600; padding-top: 3px; }
@@ -181,25 +191,42 @@
     .bbox-hl { position: absolute; border: 2px solid #dc2626; background: rgba(220, 38, 38, .13); pointer-events: none; border-radius: 3px; }
     table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
     th, td { text-align: left; padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
-    th { color: var(--muted); font-weight: 600; background: #fafcfa; font-size: 12.5px; }
+    th { color: var(--muted); font-weight: 600; background: var(--field); font-size: 12.5px; }
     .modal-mask { position: fixed; inset: 0; background: rgba(16,32,26,.45); backdrop-filter: blur(3px); display: none; align-items: center; justify-content: center; z-index: 90; }
     .modal-mask.open { display: flex; }
-    .modal-box { background: #fff; border-radius: 16px; padding: 24px; width: 390px; max-width: 92vw; box-shadow: 0 20px 48px rgba(0,0,0,.18); }
+    .modal-box { background: var(--surface); border-radius: 16px; padding: 24px; width: 390px; max-width: 92vw; box-shadow: 0 20px 48px rgba(0,0,0,.18); }
     pre.doc-text { white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; line-height: 1.65; margin: 0; max-height: 68vh; overflow: auto; }
     .acl-chip { display: inline-flex; align-items: center; gap: 4px; background: var(--field); border: 1px solid var(--line); border-radius: 7px; padding: 3px 8px; margin: 2px 4px 2px 0; font-size: 12px; }
     .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: var(--surface); }
     .seg button { border: none; border-radius: 0; padding: 5px 11px; background: transparent; color: var(--muted); font-weight: 500; font-size: 12.5px; }
     .seg button.active { background: var(--brand); color: #fff; font-weight: 600; }
   
-    .dropzone { border: 1.5px dashed var(--brand-border); background: #fafcfa; border-radius: 14px; padding: 26px 18px; text-align: center; transition: background .15s, border-color .15s; cursor: pointer; }
+    .dropzone { border: 1.5px dashed var(--brand-border); background: var(--field); border-radius: 14px; padding: 26px 18px; text-align: center; transition: background .15s, border-color .15s; cursor: pointer; }
     .dropzone.dragover { background: var(--brand-soft); border-color: var(--brand); }
     .dz-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
     .queue-box { margin-top: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); max-height: 220px; overflow: auto; }
-    .queue-row { display: flex; align-items: center; gap: 8px; padding: 7px 11px; border-bottom: 1px solid #f0f4f1; font-size: 12.5px; }
+    .queue-row { display: flex; align-items: center; gap: 8px; padding: 7px 11px; border-bottom: 1px solid var(--line); font-size: 12.5px; }
     .queue-row:last-child { border-bottom: none; }
     .ingest-tabs { display: inline-flex; gap: 4px; background: var(--subtle); padding: 3px; border-radius: 9px; }
     .ingest-tabs button { border: none; background: transparent; color: var(--muted); padding: 5px 11px; border-radius: 7px; font-size: 12.5px; font-weight: 500; }
     .ingest-tabs button.active { background: var(--surface); color: var(--brand-strong); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+    body:not(.theme-light) :is(.btn-primary,.seg button.active,.nav-dot,.chat-send) { color:var(--canvas); }
+    .doc-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:12px; }
+    .doc-actions select { max-width:100%; width:auto; }
+    .doc-actions strong { color:var(--brand-strong); font-size:13px; }
+    .doc-actions input { max-width:100%; }
+    .reader-grid > .card { min-width:0; overflow-wrap:anywhere; }
+    .doc-scroll { overflow-x:auto; }
+    .doc-scroll td:first-child { min-width:12em; overflow-wrap:anywhere; }
+    @media (max-width:960px) { .reader-grid { grid-template-columns:minmax(0,1fr); } }
+    @media (max-width:600px) {
+      .doc-scroll :is(table,tbody,tr,td) { display:block; }
+      .doc-scroll thead { display:none; }
+      .doc-scroll tr { padding:10px 0; border-top:1px solid var(--line); }
+      .doc-scroll td { border:none; padding:3px 0; white-space:normal!important; }
+      .doc-scroll td:nth-child(3),.doc-scroll td:nth-child(4) { display:inline-block; margin-right:8px; }
+      .doc-actions { gap:6px; }
+    }
   </style>
 </head>
 <body>
@@ -220,6 +247,7 @@
       <select id="ns-select" title="切换知识空间"></select>
       <button id="add-ns-btn" class="btn-ghost btn-xs" style="display:none">+ 新建空间</button>
       <span id="user-pill" class="user-pill" style="display:none"></span>
+      <button id="theme-switch" class="btn-ghost btn-xs">浅色</button>
       <button id="switch-login-btn" class="btn-ghost btn-xs">切换账号</button>
       <button id="logout-btn" class="btn-ghost btn-xs" style="display:none">退出</button>
     </div>
@@ -292,6 +320,18 @@
       docDomain: '',
     };
 
+    const themeSwitch = document.getElementById('theme-switch');
+    function setLightTheme(light) {
+      document.body.classList.toggle('theme-light', light);
+      themeSwitch.textContent = light ? '深色' : '浅色';
+    }
+    setLightTheme(localStorage.getItem('luma-theme') === 'light');
+    themeSwitch.onclick = () => {
+      const light = !document.body.classList.contains('theme-light');
+      setLightTheme(light);
+      localStorage.setItem('luma-theme', light ? 'light' : 'dark');
+    };
+
     const isSuperAdmin = () => state.user?.role === 'superadmin';
     const isManager = () => state.user?.role === 'superadmin' || state.user?.role === 'admin';
     const isAdmin = isSuperAdmin;
@@ -299,6 +339,10 @@
     const currentSpace = () => state.namespaces.find((n) => n.id === state.namespace) || null;
     const fmtBytes = (b) => b < 1024 ? `${b} B` : (b < 1048576 ? `${(b/1024).toFixed(1)} KB` : `${(b/1048576).toFixed(2)} MB`);
     const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+    const extractionLabel = (doc) => ({
+      ready: '正文已提取', needs_ocr: '待识别', ocr_failed: '识别失败', empty: '无可提取正文',
+    })[doc?.extraction_status] || '状态未知';
 
     async function api(url, opts = {}) {
       const headers = { ...(opts.headers || {}) };
@@ -798,6 +842,7 @@
       const qStatusBadge = (st) => {
         if (st === 'queued') return '<span class="badge badge-neutral">排队中</span>';
         if (st === 'uploading') return '<span class="badge badge-warn">处理中…</span>';
+        if (st === 'saved') return '<span class="badge badge-warn">已保存原件</span>';
         if (st === 'imported') return '<span class="badge">已入库</span>';
         if (st === 'pending') return '<span class="badge badge-warn">已送审</span>';
         if (st === 'duplicate') return '<span class="badge badge-neutral">重复跳过</span>';
@@ -824,7 +869,7 @@
           ${itab === 'files' ? `
             <div id="kb-dropzone" class="dropzone">
               <div style="font-size:14.5px;font-weight:600;color:var(--ink)">拖拽多个文件、整个文件夹或 .zip 档案包到此处</div>
-              <div class="muted" style="font-size:12.5px;margin-top:4px">支持 PDF / DOCX / MD / TXT / HTML / 图片 / ZIP（整文件夹或 ZIP 内子目录自动作为领域标签）</div>
+              <div class="muted" style="font-size:12.5px;margin-top:4px">支持 PDF、Word、Excel、PPT（DOCX、XLSX、PPTX）、Markdown、网页、代码、日志、图片和 ZIP（整文件夹或 ZIP 内子目录自动作为领域标签）</div>
               <div class="dz-actions">
                 <button type="button" id="pick-multi-btn" class="btn-primary btn-xs" style="padding:6px 13px">选择多文件</button>
                 <button type="button" id="pick-dir-btn" class="btn-ghost btn-xs" style="padding:6px 13px">选择整个文件夹</button>
@@ -874,7 +919,7 @@
                 <button type="button" id="sync-save-run" class="btn-primary">保存并立即增量同步</button>
               </div>
               <div id="sync-out" class="muted" style="font-size:12.5px;margin-top:10px">
-                ${syncCfg?.last_sync_at ? `上次同步：${esc(syncCfg.last_sync_at.slice(0, 19).replace('T', ' '))} · 新增 ${syncCfg.last_summary?.imported || 0} 篇 · 跳过重复 ${syncCfg.last_summary?.duplicates || 0} 篇 · 忽略 ${syncCfg.last_summary?.skipped || 0} 项` : '尚未绑定本地源目录。'}
+                ${syncCfg?.last_sync_at ? `上次同步：${esc(syncCfg.last_sync_at.slice(0, 19).replace('T', ' '))} · 新增 ${syncCfg.last_summary?.imported || 0} 篇 · 更新 ${syncCfg?.last_summary?.updated || 0} 篇 · 失败 ${syncCfg?.last_summary?.failed || 0} 项 · 跳过重复 ${syncCfg.last_summary?.duplicates || 0} 篇 · 忽略 ${syncCfg.last_summary?.skipped || 0} 项` : '尚未绑定本地源目录。'}
               </div>
             </div>
           ` : ''}
@@ -953,8 +998,8 @@
             </div>
           </div>
           ${docs.length === 0 ? '<div class="empty">当前筛选条件下没有已审核入库的文档。</div>' : `
-          <table>
-            <thead><tr><th>标题 / 自动标签</th><th>空间 / 领域</th><th>格式</th><th>页数 / 引擎</th><th>更新时间</th><th>操作</th></tr></thead>
+          <div class="doc-scroll"><table>
+            <thead><tr><th>标题 / 自动标签</th><th>空间 / 领域</th><th>格式</th><th>版本 / 提取状态</th><th>更新时间</th><th>操作</th></tr></thead>
             <tbody>
               ${docs.map((d) => `
                 <tr>
@@ -964,7 +1009,7 @@
                   </td>
                   <td><span class="badge badge-neutral">${esc(d.namespace)}</span> <span class="badge">${esc(d.domain)}</span></td>
                   <td>${esc(d.file_type)}</td>
-                  <td>${d.page_count || '-'} / ${esc((d.ocr_engines || []).join(','))}</td>
+                  <td>v${d.revision} · <span class="badge ${d.extraction_status === 'ready' ? '' : 'badge-warn'}">${extractionLabel(d)}</span></td>
                   <td class="muted">${esc(d.updated_at.slice(0, 16).replace('T', ' '))}</td>
                   <td style="white-space:nowrap">
                     <button class="btn-ghost btn-xs open-doc" data-id="${esc(d.id)}" data-ns="${esc(d.namespace)}">阅读</button>
@@ -974,7 +1019,7 @@
                 </tr>
               `).join('')}
             </tbody>
-          </table>`}
+          </table></div>`}
         </div>
       `;
 
@@ -1055,7 +1100,8 @@
               item.detail = '内容已存在';
             } else {
               item.status = 'imported';
-              item.detail = `领域：${r.doc.domain}`;
+              if (r.doc.extraction_status !== 'ready') item.status = 'saved';
+              item.detail = `${r.doc.domain} · ${extractionLabel(r.doc)}`;
             }
           } catch (err) {
             item.status = 'error';
@@ -1107,7 +1153,7 @@
           fd.append('domain', document.getElementById('pt-domain').value || '截图笔记');
           try {
             const r = await api('/api/v1/kb/import', { method: 'POST', body: fd });
-            alert(r.pending ? '截图已提交超级管理员审核' : '截图已通过 OCR 入库');
+            alert(r.pending ? '截图已提交超级管理员审核' : `${r.duplicate ? '截图已存在' : '截图已保存'} · ${extractionLabel(r.doc)}`);
             await loadNamespaces();
             renderLibrary(root);
           } catch (err) { hint.textContent = err.message; }
@@ -1160,7 +1206,7 @@
           try {
             await api(`/api/v1/kb/spaces/${encodeURIComponent(state.namespace)}/sync`, { method: 'PUT', body: JSON.stringify({ folder_path, enabled: true }) });
             const r = await api(`/api/v1/kb/spaces/${encodeURIComponent(state.namespace)}/sync/run`, { method: 'POST' });
-            out.textContent = `同步完成（${r.duration_ms} ms）：新增 ${r.imported} 篇 · 跳过重复 ${r.duplicates} 篇 · 忽略 ${r.skipped} 项`;
+            out.textContent = `同步完成（${r.duration_ms} ms）：新增 ${r.imported} 篇 · 更新 ${r.updated} 篇 · 失败 ${r.failed} 项 · 跳过重复 ${r.duplicates} 篇 · 忽略 ${r.skipped} 项`;
             await loadNamespaces();
             renderLibrary(root);
           } catch (err) { out.textContent = '同步失败：' + err.message; }
@@ -1235,18 +1281,20 @@
       state.readerBbox = c.bbox || [];
       // 能精确高亮命中片段的视图优先：页图带页框坐标就看原件，否则看结构化文本
       state.readerViewMode = c.page_no && (c.bbox || []).length === 4 ? 'image' : 'text';
-      state.readerHit = { char_start: c.char_start || 0, char_end: c.char_end || 0, start_line: c.start_line || 0, end_line: c.end_line || 0, section_path: c.section_path || '' };
+      state.readerHit = { revision: c.revision, char_start: c.char_start || 0, char_end: c.char_end || 0, start_line: c.start_line || 0, end_line: c.end_line || 0, section_path: c.section_path || '' };
       setTab('reader');
     }
 
-    async function renderReader(root) {
+    async function renderReader(root, revision = state.readerHit?.revision ?? null) {
       if (!state.activeDocId) {
         root.innerHTML = '<div class="card empty">请先在「检索」或「知识库」选择一篇文档进入双栏阅读。</div>';
         return;
       }
       const docNs = state.activeDocNs || state.namespace;
       // 经由 MCP get_knowledge 读取完整文档
-      const doc = await mcpCall('get_knowledge', { id: state.activeDocId, namespace: docNs });
+      const current = await mcpCall('get_knowledge', { id: state.activeDocId, namespace: docNs });
+      const historical = current?.id && revision !== null && revision !== current.revision;
+      const doc = historical ? await mcpCall('get_knowledge', { id: current.id, namespace: docNs, revision }) : current;
       if (!doc || doc.error) {
         root.innerHTML = `<div class="card empty">${esc(doc?.error || '文档不存在或无权访问')}</div>`;
         return;
@@ -1256,10 +1304,10 @@
       const curPage = Math.max(1, Math.min(doc.page_count || 1, state.readerPageNo));
       const box = state.readerBbox || [];
       const boxHtml = box.length === 4 ? `<div class="bbox-hl" style="left:${box[0]*100}%;top:${box[1]*100}%;width:${(box[2]-box[0])*100}%;height:${(box[3]-box[1])*100}%"></div>` : '';
-      const hit = state.readerHit;
+      const hit = state.readerHit?.revision && state.readerHit.revision !== doc.revision ? null : state.readerHit;
       const hitText = hit ? [hit.section_path ? hit.section_path.split(' > ').slice(-2).join(' › ') : '', mode === 'image' ? `第 ${curPage} 页` : hit.start_line ? `L${hit.start_line}–L${hit.end_line}` : ''].filter(Boolean).join(' · ') : '';
       // 关系按类型分组（与图谱页共用 LumaKG.incidentOf）：对称的强关联/概念不分子父方向，仅有向的自定义边才分上下游
-      const trace = doc.kg_trace || {};
+      const trace = current.kg_trace || {};
       const inc = window.LumaKG ? window.LumaKG.incidentOf(trace, (trace.center || {}).id) : {};
       const relRows = [
         ['所属领域', inc.domains || []], ['涉及概念', inc.concepts || []], ['强关联文档', inc.related || []],
@@ -1278,8 +1326,19 @@
               ${doc.domain && doc.domain !== '未分类' ? `<span class="badge">${esc(doc.domain)}</span>` : ''}
               <div class="seg" style="margin-left:auto">
                 <button id="rv-text" class="${mode === 'text' ? 'active' : ''}">结构化文本</button>
-                <button id="rv-img" class="${mode === 'image' ? 'active' : ''}" ${!hasPages ? 'disabled' : ''}>原件页图 (${doc.page_count})</button>
+                <button id="rv-img" class="${mode === 'image' ? 'active' : ''}" ${!hasPages ? 'disabled' : ''}>原件页图 (${doc.page_count || 0})</button>
               </div>
+            </div>
+            <div class="doc-actions">
+              <strong>v${doc.revision}</strong>
+              ${current.history?.length ? `<select id="doc-version" aria-label="查看文档版本">
+                ${[current,...current.history].map(v => `<option value="${v.revision}" ${v.revision === doc.revision ? 'selected' : ''}>v${v.revision} · ${esc(v.updated_at.slice(0,16).replace('T',' '))}${v === current ? ' · 当前' : ''}</option>`).join('')}
+              </select>` : ''}
+              ${historical ? '<span class="badge badge-neutral">历史正文 · 只读</span>' : `
+                <span class="badge ${doc.extraction_status === 'ready' ? '' : 'badge-warn'}">${extractionLabel(doc)}</span>
+                ${isManager() && ['needs_ocr','ocr_failed'].includes(doc.extraction_status) ? '<button class="btn-ghost btn-xs" id="retry-ocr">重试未识别页</button>' : ''}
+                ${isAdmin() ? '<button class="btn-ghost btn-xs" id="new-version">上传新版本</button><input type="file" id="version-file" hidden>' : ''}`}
+              <span class="muted" role="status" id="version-note">${historical ? esc(doc.file_name) : ''}</span>
             </div>
             ${hitText ? `<div class="hit-banner">${icon('book', 14)}<span>已定位检索命中片段 · ${esc(hitText)}</span><button type="button" id="hit-clear" class="btn-ghost btn-xs">清除高亮</button></div>` : ''}
             ${
@@ -1289,19 +1348,19 @@
                      <span class="muted" style="font-size:12.5px">第 ${curPage} / ${doc.page_count} 页</span>
                      <button id="pg-next" class="btn-ghost btn-xs" ${curPage >= doc.page_count ? 'disabled' : ''}>下一页</button>
                    </div>
-                   <div class="page-stage"><img src="/api/v1/kb/docs/${esc(doc.id)}/pages/${curPage}/image?namespace=${encodeURIComponent(doc.namespace)}" />${boxHtml}</div>`
+                   <div class="page-stage"><img src="/api/v1/kb/docs/${esc(doc.id)}/pages/${curPage}/image?namespace=${encodeURIComponent(doc.namespace)}&rev=${doc.revision}" />${boxHtml}</div>`
                 : '<div class="doc-body" id="doc-body"></div>'
             }
           </div>
           <div style="display:flex;flex-direction:column;gap:14px">
             <div class="card">
-              <h4 style="margin:0 0 10px">语义关联 <span class="muted" style="font-weight:400;font-size:12px">领域 · 概念 · 强关联</span></h4>
+              <h4 style="margin:0 0 10px">${historical ? '当前版本 · ' : ''}语义关联 <span class="muted" style="font-weight:400;font-size:12px">领域 · 概念 · 强关联</span></h4>
               ${relRows || '<div class="muted" style="font-size:13px">暂无语义关联</div>'}
               ${isManager() ? '<button id="go-kg-focus" class="btn-primary" style="width:100%">在语义图谱中展开 / 连边</button>' : '<div class="muted" style="font-size:12px">当前账号为只读检索权限</div>'}
             </div>
             <div class="card">
-              <h4 style="margin:0 0 8px">自动相似文档</h4>
-              ${(doc.related_docs || []).length === 0 ? '<div class="muted" style="font-size:13px">暂无高置信度相似文档</div>' : doc.related_docs.map((r) => `
+              <h4 style="margin:0 0 8px">${historical ? '当前版本 · ' : ''}自动相似文档</h4>
+              ${(current.related_docs || []).length === 0 ? '<div class="muted" style="font-size:13px">暂无高置信度相似文档</div>' : current.related_docs.map((r) => `
                 <div style="padding:7px 0;border-bottom:1px solid var(--line);font-size:13px">
                   <a href="#" class="jump-rel" data-id="${esc(r.doc_id)}" style="color:var(--brand);font-weight:600;text-decoration:none">${esc(r.title)}</a>
                   <div class="muted" style="font-size:11.5px">相似度 ${r.score} · 共享概念：${esc((r.shared_concepts || []).slice(0,4).join(' / '))}</div>
@@ -1311,6 +1370,41 @@
           </div>
         </div>
       `;
+      const picker = root.querySelector('#doc-version');
+      if (picker) picker.onchange = () => {
+        Object.assign(state, { readerHit:null, readerBbox:[], readerPageNo:1 });
+        renderReader(root, Number(picker.value));
+      };
+      const upload = root.querySelector('#new-version');
+      const retry = root.querySelector('#retry-ocr');
+      const file = root.querySelector('#version-file');
+      const change = async (url, body) => {
+        const note = root.querySelector('#version-note');
+        [picker, upload, retry].filter(Boolean).forEach(b => b.disabled = true);
+        note.textContent = '正在处理…';
+        try {
+          const result = await api(url, { method:'POST', body });
+          if (result.duplicate) { note.textContent = '内容与当前版本相同'; return; }
+          if (state.activeDocId !== doc.id || state.tab !== 'reader') return;
+          state.readerHit = null; state.readerBbox = []; state.readerPageNo = 1;
+          await renderReader(root);
+          const status = root.querySelector('#version-note');
+          if (status) status.textContent = result.attempted_pages ? `已识别 ${result.updated_pages} / ${result.attempted_pages} 页` : '已保存新版本';
+        } catch (err) { note.textContent = err.message; }
+        finally { [picker, upload, retry].filter(Boolean).forEach(b => b.disabled = false); }
+      };
+      if (retry) retry.onclick = () => change(`/api/v1/kb/docs/${encodeURIComponent(doc.id)}/ocr?namespace=${encodeURIComponent(doc.namespace)}`, '{}');
+      if (upload) {
+        upload.onclick = () => file.click();
+        file.onchange = () => {
+          if (!file.files.length) return;
+          const data = new FormData();
+          data.append('namespace', doc.namespace);
+          data.append('file', file.files[0]);
+          file.value = '';
+          change(`/api/v1/kb/import?replace_id=${encodeURIComponent(doc.id)}&revision=${doc.revision}`, data);
+        };
+      }
       const body = document.getElementById('doc-body');
       if (body) {
         // Markdown 原文按块渲染并带行号锚点；其余格式保留纯文本，命中片段用字符区间打标
@@ -1319,7 +1413,8 @@
           body.appendChild(window.LumaMD.render(text, { anchors: true }));
           if (hit && hit.start_line) window.LumaMD.markLines(body, hit.start_line, hit.end_line);
         } else if (hit && hit.char_end > hit.char_start && text !== '(无正文文本)') {
-          body.innerHTML = `<pre class="doc-text">${esc(text.slice(0, hit.char_start))}<mark>${esc(text.slice(hit.char_start, hit.char_end))}</mark>${esc(text.slice(hit.char_end))}</pre>`;
+          const chars = Array.from(text);
+          body.innerHTML = `<pre class="doc-text">${esc(chars.slice(0, hit.char_start).join(''))}<mark>${esc(chars.slice(hit.char_start, hit.char_end).join(''))}</mark>${esc(chars.slice(hit.char_end).join(''))}</pre>`;
         } else {
           body.innerHTML = `<pre class="doc-text">${esc(text)}</pre>`;
         }
@@ -1327,10 +1422,10 @@
         if (first) requestAnimationFrame(() => first.scrollIntoView({ block: 'center' }));
       }
       const back = document.getElementById('app-root');
-      document.getElementById('rv-text').onclick = () => { state.readerViewMode = 'text'; renderReader(back); };
+      document.getElementById('rv-text').onclick = () => { state.readerViewMode = 'text'; renderReader(back, revision); };
       document.getElementById('rv-img').onclick = () => { state.readerViewMode = 'image'; renderReader(back); };
       const clearBtn = document.getElementById('hit-clear');
-      if (clearBtn) clearBtn.onclick = () => { state.readerHit = null; state.readerBbox = []; renderReader(back); };
+      if (clearBtn) clearBtn.onclick = () => { state.readerHit = null; state.readerBbox = []; renderReader(back, revision); };
       const prev = document.getElementById('pg-prev');
       if (prev) prev.onclick = () => { state.readerPageNo = Math.max(1, curPage - 1); state.readerBbox = []; renderReader(back); };
       const next = document.getElementById('pg-next');
@@ -1565,7 +1660,7 @@
             <div style="font-size:12px;line-height:1.75" class="muted">
               <div>平滑升级架构（Schema 自动迁移 · 语义图谱自动投影 · PDF 按需页图 LRU · 异步入库队列 · 检索/向量插件化）</div>
               <div>检索引擎：${esc(stg.plugins.lexical)} + ${esc(stg.plugins.rankers.join(' → '))} + ${esc(stg.plugins.relation)}</div>
-              <div>本地 OCR：优先 ${esc(stg.ocr.preferred_ocr)}（PyMuPDF: ${stg.ocr.pymupdf ? '✓' : '✗'} · Pix2Text: ${stg.ocr.pix2text ? '✓' : '✗'} · RapidOCR: ${stg.ocr.rapidocr ? '✓' : '✗'}）</div>
+              <div>普通文字识别 · ${stg.ocr.rapidocr ? 'RapidOCR 已安装' : '未安装 RapidOCR，扫描件和截图将保留原件待识别'}</div>
             </div>
           </div>
 

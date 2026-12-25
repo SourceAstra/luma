@@ -2,7 +2,7 @@
 
 设计原则（方案 A 单机 + 方案 B 多机联邦统一一套代码，平滑升级零破坏）：
 1. 通过 LUMA_ROLE=standalone|gateway|node 切换启动形态，无需维护两套系统；
-2. 词法/向量/OCR 后端均通过插件工厂与环境变量解耦，未来替换引擎不改上层代码与权限；
+2. 词法/向量后端均通过插件工厂与环境变量解耦，未来替换引擎不改上层代码与权限；
 3. 升级前可通过 online sqlite3.backup() 无锁热备份全部数据库。
 """
 
@@ -20,7 +20,7 @@ from search.plugins.vector.null import NullVectorPlugin
 
 APP_VERSION = "0.1.0"
 META_SCHEMA_VERSION = 3
-SPACE_SCHEMA_VERSION = 3
+SPACE_SCHEMA_VERSION = 4
 
 VALID_ROLES = ("standalone", "gateway", "node")
 
@@ -34,9 +34,6 @@ class RuntimeSettings:
     federation_timeout_sec: float = 3.0
     lexical_backend: str = "sqlite_fts5"
     vector_backend: str = "none"
-    ocr_backend: str = "local"  # local | http_ocr
-    ocr_url: str = ""
-    ocr_timeout_sec: float = 15.0
     ingest_workers: int = 4
     lazy_pdf_render: bool = True
     page_cache_mb: int = 2048
@@ -80,9 +77,6 @@ class RuntimeSettings:
             federation_timeout_sec=_float("LUMA_FEDERATION_TIMEOUT_SEC", 3.0, 0.5, 30.0),
             lexical_backend=(os.environ.get("LUMA_LEXICAL_BACKEND", "sqlite_fts5").strip().lower() or "sqlite_fts5"),
             vector_backend=(os.environ.get("LUMA_VECTOR_BACKEND", "none").strip().lower() or "none"),
-            ocr_backend=(os.environ.get("LUMA_OCR_BACKEND", "local").strip().lower() or "local"),
-            ocr_url=os.environ.get("LUMA_OCR_URL", "").strip(),
-            ocr_timeout_sec=_float("LUMA_OCR_TIMEOUT_SEC", 15.0, 2.0, 120.0),
             ingest_workers=_int("LUMA_INGEST_WORKERS", 4, 1, 16),
             lazy_pdf_render=_bool("LUMA_LAZY_PDF_RENDER", True),
             page_cache_mb=_int("LUMA_PAGE_CACHE_MB", 2048, 64, 102400),
@@ -100,8 +94,6 @@ class RuntimeSettings:
             "federation_timeout_sec": self.federation_timeout_sec,
             "lexical_backend": self.lexical_backend,
             "vector_backend": self.vector_backend,
-            "ocr_backend": self.ocr_backend,
-            "has_ocr_url": bool(self.ocr_url),
             "ingest_workers": self.ingest_workers,
             "lazy_pdf_render": self.lazy_pdf_render,
             "page_cache_mb": self.page_cache_mb,

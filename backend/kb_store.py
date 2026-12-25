@@ -34,6 +34,7 @@ from backends import (
     build_vector_plugin,
 )
 from ingest.ocr_and_render import (
+    SUPPORTED_EXTS as SUPPORTED_UPLOAD_EXTS,
     ingest_document_bytes,
     ocr_capabilities,
     ocr_single_image_bytes,
@@ -44,12 +45,6 @@ from search.plugins.lexical.sqlite_catalog import SqliteCatalogStore
 from search.plugins.processor.default_text import DefaultTextProcessor
 from search.plugins.ranker.builtin import Bm25BusinessRanker, MmrDiversityRanker
 from search.port import IndexDocument, RetrievalFilter
-
-
-SUPPORTED_UPLOAD_EXTS = frozenset({
-    ".pdf", ".docx", ".md", ".markdown", ".txt", ".html", ".htm",
-    ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff",
-})
 
 
 def _infer_domain_from_relpath(relative_path: str, fallback: str = "未分类") -> str:
@@ -68,6 +63,8 @@ def _infer_title_from_text_or_name(title: str, file_name: str, text: str) -> str
     t = (title or "").strip()
     if t:
         return t
+    if Path(file_name).suffix.lower() not in (".md", ".markdown", ".txt"):
+        return Path(file_name or "未命名文档").stem
     for ln in (text or "").splitlines()[:12]:
         s = ln.strip()
         if s.startswith("#"):
@@ -269,6 +266,28 @@ class SpaceStore:
             # V3：为历史文档补投影强关联与桥接概念（投影自开写事务，须在下方写事务之外执行）
             self._project_kg(*self._doc_work_keys())
         with self.connect(write=True) as db:
+            if 4 not in applied:
+                db.executescript("""
+                    CREATE TABLE IF NOT EXISTS doc_sources (
+                        source_key TEXT PRIMARY KEY,
+                        doc_id TEXT UNIQUE NOT NULL REFERENCES kb_docs(id) ON DELETE CASCADE
+                    );
+                    CREATE TABLE IF NOT EXISTS doc_history (
+                        doc_id TEXT NOT NULL REFERENCES kb_docs(id) ON DELETE CASCADE,
+                        revision INTEGER NOT NULL, title TEXT NOT NULL, domain TEXT NOT NULL,
+                        tags_json TEXT NOT NULL, file_name TEXT NOT NULL, file_type TEXT NOT NULL,
+                        raw_hash TEXT NOT NULL, text_hash TEXT NOT NULL, updated_at TEXT NOT NULL,
+                        PRIMARY KEY(doc_id, revision)
+                    );
+                    CREATE TRIGGER IF NOT EXISTS archive_doc BEFORE UPDATE OF revision ON kb_docs
+                    WHEN NEW.revision > OLD.revision BEGIN
+                        INSERT INTO doc_history VALUES (
+                            OLD.id, OLD.revision, OLD.title, OLD.domain, OLD.tags_json,
+                            OLD.file_name, OLD.file_type, OLD.raw_hash, OLD.text_hash, OLD.updated_at
+                        );
+                    END;
+                """)
+                db.execute("INSERT OR IGNORE INTO schema_migrations VALUES (4, 'document_history', ?)", (now,))
             if 1 not in applied:
                 db.execute("INSERT OR IGNORE INTO schema_migrations(version, name, applied_at) VALUES (1, 'v1_baseline', ?)", (now,))
             if 2 not in applied:
@@ -336,19 +355,28 @@ class SpaceStore:
         return nxt
 
     def _format_doc(self, row: dict[str, Any]) -> dict[str, Any]:
+        engines = json.loads(row.get("ocr_engines") or "[]")
+        state = "ready"
+        if "ocr_failed" in engines:
+            state = "ocr_failed"
+        elif "needs_ocr" in engines or (row["file_type"] == "image" and "none" in engines):
+            state = "needs_ocr"
+        elif row.get("text_hash") == hashlib.sha256(b"").hexdigest():
+            state = "empty"
         return {
             "id": row["id"],
             "namespace": self.namespace,
+            "extraction_status": state,
             "title": row["title"],
             "file_name": row["file_name"],
-            "relative_path": row.get("relative_path") or "", 
+            "relative_path": row.get("relative_path") or "",
             "file_type": row["file_type"],
             "content_hash": row["content_hash"],
             "domain": row["domain"],
             "tags": json.loads(row.get("tags_json") or "[]"),
             "summary": row["summary"],
             "page_count": int(row["page_count"]),
-            "ocr_engines": json.loads(row.get("ocr_engines") or "[]"),
+            "ocr_engines": engines,
             "revision": int(row["revision"]),
             "seq": int(row["seq"]),
             "created_at": row["created_at"],
@@ -378,6 +406,7 @@ class SpaceStore:
             updated_at=str(row["updated_at"]),
             namespace=self.namespace,
             pdf_page_count=int(row.get("page_count") or 0),
+            markdown=row["file_type"] in ("md", "markdown"),
         )
         chunks = self.processor.chunk(idoc)
         concepts = self.processor.extract_concepts(idoc)
@@ -478,16 +507,26 @@ class SpaceStore:
         run_ocr: bool = True,
         relative_path: str = "",
         defer_relation: bool = False,
+        source_key: str = "",
+        replace_id: str = "",
+        expected_revision: int = 0,
     ) -> dict[str, Any]:
         content_hash = hashlib.sha256(data).hexdigest()
         with self.connect() as db:
-            dup = db.execute("SELECT id, title, file_name, domain, updated_at FROM kb_docs WHERE content_hash=?", (content_hash,)).fetchone()
-            if dup:
-                return {"duplicate": True, "doc": {**dict(dup), "namespace": self.namespace}}
+            if source_key:
+                link = db.execute("SELECT doc_id FROM doc_sources WHERE source_key=?", (source_key,)).fetchone()
+                replace_id = link["doc_id"] if link else ""
+            old = db.execute("SELECT * FROM kb_docs WHERE id=?", (replace_id,)).fetchone() if replace_id else None
+            if replace_id and (not old or (expected_revision and old["revision"] != expected_revision)):
+                raise ValueError("文档已变更，请刷新后重试")
+            dup = old if old else db.execute("SELECT * FROM kb_docs WHERE content_hash=?", (content_hash,)).fetchone()
+            if dup and dup["content_hash"] == content_hash:
+                return {"duplicate": True, "doc": self._format_doc(dict(dup))}
 
-        doc_id = _new_id("doc_")
+        doc_id = replace_id or _new_id("doc_")
+        page_dir = f"{doc_id}/{uuid.uuid4().hex}" if old else doc_id
         parsed = ingest_document_bytes(
-            doc_id=doc_id,
+            doc_id=page_dir,
             file_name=file_name,
             data=data,
             pages_root=self.pages_dir,
@@ -500,47 +539,44 @@ class SpaceStore:
         clean_title = _infer_title_from_text_or_name(title, file_name, text)
         clean_domain = _infer_domain_from_relpath(relative_path, domain)
         clean_tags = [str(t).strip() for t in (tags or []) if str(t).strip()]
-        if not clean_tags and text.strip():
-            try:
-                tmp_doc = IndexableDocument(
-                    doc_key=f"doc:{doc_id}",
-                    work_key=f"doc:{doc_id}",
-                    source_id=doc_id,
-                    title=clean_title,
-                    domain=clean_domain,
-                    namespace=self.namespace,
-                    text=text[:12000],
-                    summary=clean_title,
-                    updated_at=_now(),
-                )
-                extracted = self.processor.extract_concepts(tmp_doc)
-                seen_t: set[str] = set()
-                for c in extracted:
-                    cname = (getattr(c, "concept", "") or "").strip()
-                    if 2 <= len(cname) <= 24 and cname not in seen_t:
-                        seen_t.add(cname)
-                        clean_tags.append(cname)
-                    if len(clean_tags) >= 5:
-                        break
-            except Exception:
-                pass
+        if not old and not clean_tags and text.strip():
+            probe = IndexDocument(
+                doc_key=f"doc:{doc_id}", work_key=f"doc:{doc_id}", source_type="item",
+                source_id=doc_id, revision_id="rev:1", title=clean_title, domains=(clean_domain,),
+                namespace=self.namespace, text=text[:600],
+            )
+            clean_tags = [c.concept for c in self.processor.extract_concepts(probe)
+                          if 2 <= len(c.concept) <= 24][:5]
+        if old:
+            clean_title, clean_domain = old["title"], old["domain"]
+            clean_tags = json.loads(old["tags_json"])
         summary = next((ln.strip()[:260] for ln in text.splitlines() if len(ln.strip()) >= 8), clean_title)
         now = _now()
 
         with self.connect(write=True) as db:
             seq = self._next_seq(db)
-            db.execute(
-                """INSERT INTO kb_docs(
-                    id, title, file_name, file_type, content_hash, text_hash, raw_hash,
-                    domain, tags_json, summary, page_count, ocr_engines, revision, seq, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)""",
-                (
-                    doc_id, clean_title, file_name, parsed["file_type"], content_hash, text_hash, raw_hash,
-                    clean_domain, json.dumps(clean_tags, ensure_ascii=False), summary,
-                    int(parsed.get("page_count") or 0), json.dumps(parsed.get("engines") or [], ensure_ascii=False),
-                    seq, now, now,
-                ),
-            )
+            values = (clean_title, file_name, parsed["file_type"], content_hash, text_hash, raw_hash,
+                      clean_domain, json.dumps(clean_tags, ensure_ascii=False), summary,
+                      int(parsed.get("page_count") or 0), json.dumps(parsed.get("engines") or []), seq, now)
+            if old:
+                changed = db.execute(
+                    """UPDATE kb_docs SET title=?, file_name=?, file_type=?, content_hash=?, text_hash=?,
+                       raw_hash=?, domain=?, tags_json=?, summary=?, page_count=?, ocr_engines=?, seq=?,
+                       updated_at=?, revision=revision+1 WHERE id=? AND revision=?""",
+                    (*values, doc_id, old["revision"]),
+                )
+                if not changed.rowcount:
+                    raise ValueError("文档已变更，请刷新后重试")
+                db.execute("DELETE FROM doc_pages WHERE doc_id=?", (doc_id,))
+            else:
+                db.execute(
+                    """INSERT INTO kb_docs(title, file_name, file_type, content_hash, text_hash, raw_hash,
+                       domain, tags_json, summary, page_count, ocr_engines, seq, updated_at, id, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (*values, doc_id, now),
+                )
+                if source_key:
+                    db.execute("INSERT INTO doc_sources VALUES (?, ?)", (source_key, doc_id))
             for pg in parsed.get("pages") or []:
                 db.execute(
                     """INSERT INTO doc_pages(
@@ -548,7 +584,7 @@ class SpaceStore:
                         char_start, char_end, blocks_json, image_bboxes, created_at
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (
-                        _new_id("pg_"), doc_id, int(pg["page_no"]), f"{doc_id}/{pg['image_rel']}",
+                        _new_id("pg_"), doc_id, int(pg["page_no"]), f"{page_dir}/{pg['image_rel']}",
                         str(pg.get("ocr_engine") or ""), int(pg.get("width") or 0), int(pg.get("height") or 0),
                         int(pg.get("char_start") or 0), int(pg.get("char_end") or 0),
                         json.dumps(pg.get("blocks") or [], ensure_ascii=False),
@@ -580,7 +616,7 @@ class SpaceStore:
             row = dict(db.execute("SELECT * FROM kb_docs WHERE id=?", (doc_id,)).fetchone())
 
         self._index_doc(row, text, defer_relation=defer_relation)
-        return {"duplicate": False, "doc": self._format_doc(row)}
+        return {"duplicate": False, "updated": bool(old), "doc": self._format_doc(row)}
 
     def doc_count(self) -> int:
         with self.connect() as db:
@@ -635,11 +671,26 @@ class SpaceStore:
             "domains": [{"domain": str(r["domain"]), "count": int(r["cnt"])} for r in dom_rows],
         }
 
-    def get_document(self, doc_id: str, *, include_text: bool = True) -> dict[str, Any] | None:
+    def get_document(self, doc_id: str, *, include_text: bool = True, revision: int | None = None) -> dict[str, Any] | None:
         with self.connect() as db:
             row = db.execute("SELECT * FROM kb_docs WHERE id=?", (doc_id,)).fetchone()
             if not row:
                 return None
+            if revision is not None and revision != row["revision"]:
+                snap = db.execute("SELECT * FROM doc_history WHERE doc_id=? AND revision=?", (doc_id, revision)).fetchone()
+                if not snap:
+                    return None
+                path = self._cas_path(snap["text_hash"])
+                if not path.is_file():
+                    raise ValueError("历史版本正文缺失")
+                return {"id": doc_id, "namespace": self.namespace, "revision": revision,
+                        "title": snap["title"], "domain": snap["domain"], "tags": json.loads(snap["tags_json"]),
+                        "file_name": snap["file_name"], "file_type": snap["file_type"],
+                        "content_hash": snap["raw_hash"], "updated_at": snap["updated_at"],
+                        "text": path.read_text(encoding="utf-8") if include_text else ""}
+            history = [dict(r) for r in db.execute(
+                "SELECT revision, updated_at, title FROM doc_history WHERE doc_id=? ORDER BY revision DESC", (doc_id,)
+            )]
             pages = [
                 {
                     "page_no": int(p["page_no"]),
@@ -654,6 +705,7 @@ class SpaceStore:
                 for p in db.execute("SELECT * FROM doc_pages WHERE doc_id=? ORDER BY page_no ASC", (doc_id,)).fetchall()
             ]
         doc = self._format_doc(dict(row))
+        doc["history"] = history
         doc["pages"] = pages
         if include_text:
             doc["text"] = self._load_cas_text(f"doc:{doc_id}", str(row["text_hash"]))
@@ -784,49 +836,69 @@ class SpaceStore:
             if not doc_row:
                 raise ValueError("文档不存在")
             pages = db.execute("SELECT * FROM doc_pages WHERE doc_id=? ORDER BY page_no ASC", (doc_id,)).fetchall()
-        if not pages:
-            raise ValueError("该文档没有可 OCR 的原件页图")
+        if not pages or doc_row["file_type"] not in ("pdf", "image"):
+            raise ValueError("仅支持 PDF 和图片原件识别")
         full_text = self._load_cas_text(f"doc:{doc_id}", str(doc_row["text_hash"]))
-        page_texts = full_text.split("\f") if full_text else [""] * len(pages)
-        while len(page_texts) < len(pages):
-            page_texts.append("")
-        engines: set[str] = set()
-        updated_pages = 0
-        with self.connect(write=True) as db:
-            for idx, pg in enumerate(pages):
-                pno = int(pg["page_no"])
-                if page_no is not None and pno != int(page_no):
-                    engines.add(str(pg["ocr_engine"] or ""))
-                    continue
-                img_path = self.get_page_image_path(doc_id, pno)
-                if not img_path or not img_path.is_file():
-                    continue
-                res = ocr_single_image_bytes(img_path.read_bytes())
+        texts = full_text.split("\f")
+        if len(texts) != len(pages):
+            raise ValueError("原文分页与页图不一致，已保留原版")
+        updates, engines = [], set()
+        cursor = succeeded = attempted = 0
+        for idx, pg in enumerate(pages):
+            engine = pg["ocr_engine"]
+            blocks = json.loads(pg["blocks_json"])
+            shift = cursor - pg["char_start"]
+            pending = engine in ("none", "needs_ocr", "ocr_failed") or not texts[idx].strip()
+            if (page_no is None and pending) or page_no == pg["page_no"]:
+                attempted += 1
+                image = self.get_page_image_path(doc_id, pg["page_no"])
+                if not image:
+                    raise ValueError(f"第 {pg['page_no']} 页原件不可用")
+                res = ocr_single_image_bytes(image.read_bytes())
                 if res["text"]:
-                    page_texts[idx] = res["text"]
-                    db.execute("UPDATE doc_pages SET ocr_engine=? WHERE id=?", (res["engine"], pg["id"]))
-                    engines.add(res["engine"])
-                    updated_pages += 1
-            new_text = "\f".join(page_texts)
-            new_hash = self._put_cas_text(new_text)
-            now = _now()
+                    texts[idx], engine = res["text"], res["engine"]
+                    blocks, shift = res["blocks"], cursor
+                    succeeded += 1
+                elif pending:
+                    engine = res["engine"]
+                else:
+                    raise ValueError("未提取到新文字，已保留原文")
+            for block in blocks:
+                block["char_start"] += shift
+                block["char_end"] += shift
+            end = cursor + len(texts[idx])
+            updates.append((engine, cursor, end, json.dumps(blocks), pg["id"]))
+            cursor = end + 1
+            engines.add(engine)
+        if not attempted:
+            raise ValueError("没有待识别页")
+        if not succeeded and all(u[0] == pg["ocr_engine"] for u, pg in zip(updates, pages)):
+            raise ValueError("未提取到文字，请检查 RapidOCR 安装和原件清晰度")
+        text = "\f".join(texts)
+        summary = next((ln.strip()[:260] for ln in text.splitlines() if len(ln.strip()) >= 8), doc_row["title"])
+        with self.connect(write=True) as db:
             seq = self._next_seq(db)
-            db.execute(
-                "UPDATE kb_docs SET text_hash=?, ocr_engines=?, revision=revision+1, seq=?, updated_at=? WHERE id=?",
-                (new_hash, json.dumps(sorted(e for e in engines if e)), seq, now, doc_id),
+            changed = db.execute(
+                """UPDATE kb_docs SET text_hash=?, summary=?, ocr_engines=?, revision=revision+1,
+                   seq=?, updated_at=? WHERE id=? AND revision=?""",
+                (self._put_cas_text(text), summary, json.dumps(sorted(engines)), seq, _now(), doc_id, doc_row["revision"]),
             )
+            if not changed.rowcount:
+                raise ValueError("文档已变更，请刷新后重试")
+            db.executemany("UPDATE doc_pages SET ocr_engine=?, char_start=?, char_end=?, blocks_json=? WHERE id=?", updates)
             row = dict(db.execute("SELECT * FROM kb_docs WHERE id=?", (doc_id,)).fetchone())
-        self._index_doc(row, new_text)
-        return {"ok": True, "updated_pages": updated_pages, "engines": sorted(e for e in engines if e)}
+        self._index_doc(row, text)
+        return {"ok": True, "updated_pages": succeeded, "attempted_pages": attempted,
+                "engines": sorted(engines), "doc": self._format_doc(row)}
 
     def _locate_page_and_bbox(self, doc_id: str, char_start: int, char_end: int) -> tuple[int | None, list[float]]:
         with self.connect() as db:
             pages = db.execute("SELECT page_no, char_start, char_end, blocks_json FROM doc_pages WHERE doc_id=? ORDER BY page_no ASC", (doc_id,)).fetchall()
         for p in pages:
             ps, pe = int(p["char_start"]), int(p["char_end"])
-            if ps <= char_start <= max(ps, pe):
+            if ps <= char_start < pe:
                 blocks = json.loads(p["blocks_json"] or "[]")
-                matched = [b for b in blocks if b["char_end"] >= char_start and b["char_start"] <= max(char_start, char_end)]
+                matched = [b for b in blocks if b["char_end"] > char_start and b["char_start"] < max(char_start + 1, char_end)]
                 if matched:
                     box = [min(b["x0"] for b in matched), min(b["y0"] for b in matched), max(b["x1"] for b in matched), max(b["y1"] for b in matched)]
                     return int(p["page_no"]), [round(v, 4) for v in box]
@@ -843,6 +915,7 @@ class SpaceStore:
             out.append({
                 "doc_id": doc_id,
                 "namespace": self.namespace,
+                "revision": int(h.revision_id.removeprefix("rev:") or 1),
                 "title": h.title,
                 "domain": h.domain,
                 "section_path": h.section_path,
@@ -2135,15 +2208,15 @@ class PureKBStore:
             raise PermissionDenied("仅超级管理员可执行目录增量同步")
         cfg = self.get_sync_source(user, ns_id)
         folder = Path(cfg["folder_path"]) if cfg["folder_path"] else None
-        if not folder or not folder.is_dir():
+        if not cfg["enabled"] or not folder or not folder.is_dir():
             raise ValueError("尚未配置有效的本地源目录")
         sp = self.require_space(user, ns_id, write=True)
         t0 = time.monotonic()
-        imported, duplicates, skipped = 0, 0, 0
+        imported = updated = duplicates = skipped = 0
         errors: list[dict[str, str]] = []
 
         for p in sorted(folder.rglob("*")):
-            if not p.is_file():
+            if p.is_symlink() or not p.is_file() or not p.resolve().is_relative_to(folder.resolve()):
                 continue
             rel = p.relative_to(folder).as_posix()
             parts = rel.split("/")
@@ -2154,6 +2227,9 @@ class PureKBStore:
                 skipped += 1
                 continue
             try:
+                if p.stat().st_size > 50 * 1024 * 1024:
+                    skipped += 1
+                    continue
                 raw = p.read_bytes()
                 if not raw or len(raw) > 50 * 1024 * 1024:
                     skipped += 1
@@ -2164,9 +2240,12 @@ class PureKBStore:
                     domain="auto",
                     run_ocr=run_ocr,
                     relative_path=rel,
+                    source_key=hashlib.sha256(os.fsencode(p.resolve())).hexdigest(),
                 )
                 if res.get("duplicate"):
                     duplicates += 1
+                elif res.get("updated"):
+                    updated += 1
                 else:
                     imported += 1
             except Exception as exc:
@@ -2175,6 +2254,8 @@ class PureKBStore:
         summary = {
             "folder_path": str(folder),
             "imported": imported,
+            "updated": updated,
+            "failed": len(errors),
             "duplicates": duplicates,
             "skipped": skipped,
             "errors": errors[:20],
@@ -2480,7 +2561,7 @@ class PureKBStore:
             raise PermissionDenied("仅超级管理员可执行目录增量同步")
         cfg = self.get_sync_source(user, ns_id)
         folder = Path(cfg["folder_path"]) if cfg["folder_path"] else None
-        if not folder or not folder.is_dir():
+        if not cfg["enabled"] or not folder or not folder.is_dir():
             raise ValueError("尚未配置有效的本地源目录")
         job = self._create_job(ns_id=ns_id, kind="folder_sync", total_files=0, created_by=user["username"])
         job_id = job["id"]
@@ -2489,16 +2570,16 @@ class PureKBStore:
             self._update_job(job_id, status="running")
             try:
                 res = self.sync_space_folder(user, ns_id, run_ocr=run_ocr)
-                total = int(res.get("imported", 0)) + int(res.get("duplicates", 0)) + int(res.get("skipped", 0)) + len(res.get("errors") or [])
+                total = int(res.get("imported", 0)) + int(res.get("updated", 0)) + int(res.get("duplicates", 0)) + int(res.get("skipped", 0)) + int(res.get("failed", 0))
                 self._update_job(
                     job_id,
                     status="done",
                     total_files=total,
                     processed_files=total,
-                    succeeded_files=int(res.get("imported", 0)),
+                    succeeded_files=int(res.get("imported", 0)) + int(res.get("updated", 0)),
                     duplicate_files=int(res.get("duplicates", 0)),
                     skipped_files=int(res.get("skipped", 0)),
-                    failed_files=len(res.get("errors") or []),
+                    failed_files=int(res.get("failed", 0)),
                     summary_json=json.dumps(res, ensure_ascii=False),
                     finished_at=_now(),
                 )

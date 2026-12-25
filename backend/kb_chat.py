@@ -19,7 +19,7 @@ MAX_QUESTION_CHARS = 4000
 DEFAULT_DOMAIN = "未分类"
 # 落库的引用字段：只存定位与展示所需，不存页图 URL 等可派生字段
 _CITATION_FIELDS = (
-    "doc_id", "namespace", "title", "domain", "section_path", "excerpt", "score",
+    "doc_id", "namespace", "revision", "title", "domain", "section_path", "excerpt", "score",
     "page_no", "bbox", "char_start", "char_end", "start_line", "end_line",
 )
 _CITE_RE = re.compile(r"(?<!\[)\[([1-9]\d{0,2})\](?!\]|\()")

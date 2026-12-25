@@ -200,7 +200,7 @@ def test_luma_v2_scale_and_smooth_upgrade(tmp_path: Path) -> None:
     hj = h.json()
     assert hj["app_version"] == "0.1.0"
     assert hj["meta_schema_version"] == 3
-    assert hj["space_schema_version"] == 3
+    assert hj["space_schema_version"] == 4
     assert hj["backends"]["lazy_pdf_render"] is True
 
     # 超级管理员登录
